@@ -1,45 +1,45 @@
 import { describe, expect, it } from "vitest";
 import { squeakParams } from "./squeak";
 
-describe("squeak parameters", () => {
-  it("sweeps down and back up for a press", () => {
-    expect(squeakParams("press")).toEqual({
-      keyframes: [{ t: 0, freq: 1180 }, { t: 0.09, freq: 640 }, { t: 0.16, freq: 940 }],
-      duration: 0.2,
-      peakGain: 0.16,
-    });
-  });
-
-  it("repeats a shorter, higher press after 110 ms when happy", () => {
-    const press = squeakParams("press");
-    const happy = squeakParams("happy");
-    expect(happy.repeatAt).toBe(0.11);
-    expect(happy.keyframes).toHaveLength(6);
-    for (const [index, frame] of press.keyframes.entries()) {
-      const first = happy.keyframes[index];
-      const second = happy.keyframes[index + press.keyframes.length];
-      expect(first.t).toBeCloseTo(frame.t / 2);
-      expect(first.freq).toBeCloseTo(frame.freq * 1.15);
-      expect(second.t - first.t).toBeCloseTo(0.11);
-      expect(second.freq).toBe(first.freq);
+describe("捏捏玩具音效", () => {
+  it.each(["press", "happy", "sleepy", "pop"] as const)("%s 用锯齿波和带通滤波模拟簧片", (kind) => {
+    const { waveform, voices } = squeakParams(kind);
+    expect(waveform).toBe("sawtooth");
+    for (const { bandpass, flutterCents } of voices) {
+      expect(bandpass.frequency).toBeGreaterThan(0);
+      expect(bandpass.q).toBeGreaterThan(0);
+      expect(flutterCents).toBeGreaterThan(0);
     }
-    expect(happy.duration).toBe(0.2);
-    expect(happy.peakGain).toBe(press.peakGain);
   });
 
-  it("uses a longer, softer, lower sweep on waking", () => {
-    expect(squeakParams("sleepy")).toEqual({
-      keyframes: [{ t: 0, freq: 700 }, { t: 0.16, freq: 420 }, { t: 0.29, freq: 560 }],
-      duration: 0.34,
-      peakGain: 0.10,
+  it("捏下时快速起音，随气压衰减降调", () => {
+    const { voices } = squeakParams("press");
+    expect(voices).toHaveLength(1);
+    expect(voices[0]).toMatchObject({
+      offset: 0,
+      attack: 0.01,
+      duration: 0.18,
+      pitch: [1100, 700],
     });
   });
 
-  it("sweeps upward in 80 ms when surfacing", () => {
-    expect(squeakParams("pop")).toEqual({
-      keyframes: [{ t: 0, freq: 500 }, { t: 0.08, freq: 1250 }],
-      duration: 0.08,
-      peakGain: 0.12,
-    });
+  it("开心时在捏下声后 90 毫秒叠加上扬的回气声", () => {
+    const { voices } = squeakParams("happy");
+    expect(voices).toHaveLength(2);
+    expect(voices[0]).toEqual(squeakParams("press").voices[0]);
+    expect(voices[1]).toMatchObject({ offset: 0.09, duration: 0.08, pitch: [1200, 1600] });
+  });
+
+  it("困倦时声音更低、更慢、更轻", () => {
+    const { voices } = squeakParams("sleepy");
+    expect(voices).toHaveLength(1);
+    expect(voices[0]).toMatchObject({ offset: 0, duration: 0.3, pitch: [650, 480] });
+    expect(voices[0].peakGain).toBeLessThan(squeakParams("press").voices[0].peakGain);
+  });
+
+  it("弹出时发出短促的下滑捏声", () => {
+    const { voices } = squeakParams("pop");
+    expect(voices).toHaveLength(1);
+    expect(voices[0]).toMatchObject({ offset: 0, duration: 0.065, pitch: [1020, 760] });
   });
 });

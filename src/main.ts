@@ -16,6 +16,7 @@ import { dailyLaunch, dayPeriod, NightRoutine } from "./systems/routine";
 import { playSqueak, type SqueakKind } from "./systems/squeak";
 import { loadSettings, saveSettings } from "./systems/storage";
 import { TypingTracker } from "./systems/typing";
+import { observeKeyListener, refreshKeyhookDebug } from "./ui/keyhook-debug"; // DEBUG-REMOVE
 import { LootPop } from "./ui/loot";
 import { Menu, type Action } from "./ui/menu";
 import "./style.css";
@@ -106,9 +107,12 @@ async function start(): Promise<void> {
   window.addEventListener("pagehide", () => remember(true));
   if (platform.isTauri) {
     document.addEventListener("contextmenu", (event) => event.preventDefault());
-    void listen("nessie:key", () => onKey(performance.now())).catch((error) => {
-      console.warn("Nessie 无法订阅按键事件", error);
+    // 桌面 WebView 启动时只注册一次，重建原生 tap 时继续使用这个订阅。
+    const keyListener = listen("nessie:key", () => onKey(performance.now()));
+    void keyListener.catch((error) => {
+      console.error("Nessie 无法订阅 nessie:key", error);
     });
+    observeKeyListener(keyListener); // DEBUG-REMOVE
   } else {
     window.addEventListener("keydown", () => onKey(performance.now()));
   }
@@ -460,6 +464,7 @@ async function start(): Promise<void> {
         break;
       case "about":
         menu.showAbout(settings.affection, settings.keys);
+        if (platform.isTauri) refreshKeyhookDebug(settings.keys); // DEBUG-REMOVE
         break;
       case "quit":
         remember(true);

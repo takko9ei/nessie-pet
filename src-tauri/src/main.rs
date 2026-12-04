@@ -6,6 +6,7 @@ mod keyhook;
 
 fn main() {
     tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![keyhook::debug::keyhook_status]) // DEBUG-REMOVE
         .setup(|app| {
             keyhook::start(app.handle());
             Ok(())

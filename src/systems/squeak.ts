@@ -1,54 +1,79 @@
 export type SqueakKind = "press" | "happy" | "sleepy" | "pop";
 
-interface FrequencyKeyframe {
-  t: number;
-  freq: number;
+interface SqueakVoice {
+  offset: number;
+  duration: number;
+  attack: number;
+  peakGain: number;
+  pitch: [startHz: number, endHz: number];
+  flutterCents: number;
+  bandpass: { frequency: number; q: number };
 }
 
 interface SqueakParams {
-  keyframes: FrequencyKeyframe[];
-  duration: number;
-  peakGain: number;
-  repeatAt?: number;
+  waveform: OscillatorType;
+  voices: SqueakVoice[];
 }
 
 export function squeakParams(kind: SqueakKind): SqueakParams {
-  const press = [
-    { t: 0, freq: 1180 },
-    { t: 0.09, freq: 640 },
-    { t: 0.16, freq: 940 },
-  ];
+  const waveform = "sawtooth";
+  const press: SqueakVoice = {
+    offset: 0,
+    duration: 0.18,
+    attack: 0.01,
+    peakGain: 0.22,
+    pitch: [1100, 700],
+    flutterCents: 23,
+    bandpass: { frequency: 1550, q: 0.95 },
+  };
 
   switch (kind) {
     case "press":
-      return { keyframes: press, duration: 0.2, peakGain: 0.16 };
-    case "happy": {
-      const repeatAt = 0.11;
-      const shortPress = press.map(({ t, freq }) => ({ t: t / 2, freq: freq * 1.15 }));
+      return { waveform, voices: [press] };
+    case "happy":
       return {
-        keyframes: [...shortPress, ...shortPress.map(({ t, freq }) => ({ t: t + repeatAt, freq }))],
-        duration: 0.2,
-        peakGain: 0.16,
-        repeatAt,
+        waveform,
+        voices: [press, {
+          offset: 0.09,
+          duration: 0.08,
+          attack: 0.006,
+          peakGain: 0.16,
+          pitch: [1200, 1600],
+          flutterCents: 14,
+          bandpass: { frequency: 2100, q: 1.1 },
+        }],
       };
-    }
     case "sleepy":
       return {
-        keyframes: [{ t: 0, freq: 700 }, { t: 0.16, freq: 420 }, { t: 0.29, freq: 560 }],
-        duration: 0.34,
-        peakGain: 0.10,
+        waveform,
+        voices: [{
+          offset: 0,
+          duration: 0.3,
+          attack: 0.02,
+          peakGain: 0.09,
+          pitch: [650, 480],
+          flutterCents: 16,
+          bandpass: { frequency: 900, q: 0.9 },
+        }],
       };
     case "pop":
       return {
-        keyframes: [{ t: 0, freq: 500 }, { t: 0.08, freq: 1250 }],
-        duration: 0.08,
-        peakGain: 0.12,
+        waveform,
+        voices: [{
+          ...press,
+          duration: 0.065,
+          attack: 0.005,
+          peakGain: 0.17,
+          pitch: [1020, 760],
+        }],
       };
   }
 }
 
 let audioContext: AudioContext | undefined;
 const silentGain = 0.0001;
+// 气压起伏引起的轻微颤音，以各声部的时长和幅度缩放。
+const pressureFlutter = [0, 0.7, -0.4, 1, -0.8, 0.6, -0.3, 0];
 
 export async function playSqueak(kind: SqueakKind): Promise<void> {
   try {
@@ -57,43 +82,47 @@ export async function playSqueak(kind: SqueakKind): Promise<void> {
     if (context.state === "suspended") {
       const requestedAt = performance.now();
       await context.resume();
-      // A browser may wait for a later user gesture before resolving resume().
+      // 浏览器可能等到下一次用户手势才解除暂停。
       if (performance.now() - requestedAt > 180) return;
     }
     if (context.state !== "running") return;
 
-    const { keyframes, duration, peakGain, repeatAt } = squeakParams(kind);
-    const oscillator = context.createOscillator();
-    const envelope = context.createGain();
-    const start = context.currentTime;
-    const end = start + duration;
-    const pitch = 0.94 + Math.random() * 0.12;
+    const { waveform, voices } = squeakParams(kind);
+    const now = context.currentTime;
+    const pitchScale = 0.97 + Math.random() * 0.06;
+    for (const voice of voices) {
+      const oscillator = context.createOscillator();
+      const filter = context.createBiquadFilter();
+      const envelope = context.createGain();
+      const start = now + voice.offset;
+      const end = start + voice.duration;
+      const [startHz, endHz] = voice.pitch;
 
-    oscillator.type = "triangle";
-    oscillator.frequency.setValueAtTime(keyframes[0].freq * pitch, start);
-    for (const { t, freq } of keyframes.slice(1)) {
-      oscillator.frequency.linearRampToValueAtTime(freq * pitch, start + t);
+      oscillator.type = waveform;
+      oscillator.frequency.setValueAtTime(startHz * pitchScale, start);
+      oscillator.frequency.exponentialRampToValueAtTime(endHz * pitchScale, end);
+      const flutter = Float32Array.from(pressureFlutter, (amount) => amount * voice.flutterCents);
+      oscillator.detune.setValueCurveAtTime(flutter, start, voice.duration);
+
+      filter.type = "bandpass";
+      filter.frequency.value = voice.bandpass.frequency;
+      filter.Q.value = voice.bandpass.q;
+
+      envelope.gain.setValueAtTime(silentGain, start);
+      envelope.gain.linearRampToValueAtTime(voice.peakGain, start + voice.attack);
+      envelope.gain.exponentialRampToValueAtTime(voice.peakGain * 0.14, start + voice.duration * 0.76);
+      envelope.gain.exponentialRampToValueAtTime(silentGain, end);
+
+      oscillator.connect(filter).connect(envelope).connect(context.destination);
+      oscillator.onended = () => {
+        oscillator.disconnect();
+        filter.disconnect();
+        envelope.disconnect();
+      };
+      oscillator.start(start);
+      oscillator.stop(end);
     }
-
-    envelope.gain.setValueAtTime(silentGain, start);
-    envelope.gain.linearRampToValueAtTime(peakGain, start + 0.008);
-    if (repeatAt !== undefined) {
-      const repeat = start + repeatAt;
-      envelope.gain.exponentialRampToValueAtTime(silentGain, repeat - 0.02);
-      envelope.gain.setValueAtTime(silentGain, repeat);
-      envelope.gain.linearRampToValueAtTime(peakGain, repeat + 0.008);
-    }
-    envelope.gain.exponentialRampToValueAtTime(silentGain, end);
-
-    oscillator.connect(envelope);
-    envelope.connect(context.destination);
-    oscillator.onended = () => {
-      oscillator.disconnect();
-      envelope.disconnect();
-    };
-    oscillator.start(start);
-    oscillator.stop(end);
   } catch {
-    // The WebView or browser can block audio until a user gesture.
+    // WebView 和浏览器可以在用户手势前阻止播放。
   }
 }

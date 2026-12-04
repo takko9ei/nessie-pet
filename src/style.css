@@ -286,6 +286,20 @@ button {
 [data-mode="web"] #about small { color: #527150; }
 #about p { margin: 10px 0; font-size: 14px; }
 
+/* DEBUG-REMOVE：临时按键诊断面板。 */
+#keyhook-debug {
+  margin: 10px 0;
+  max-height: 140px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+#keyhook-debug-title { margin: 0 0 3px; font-size: inherit; }
+#keyhook-debug-native { white-space: pre-line; }
+/* DEBUG-REMOVE：诊断面板样式结束。 */
+
 #about button, #reopen, .collection-header button {
   padding: 5px 13px;
 }

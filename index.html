@@ -50,6 +50,14 @@
             <p>一只住在桌面上的绿色小水怪。</p>
             <p>好感度 <strong id="affection">初识 · 0</strong></p>
             <p>敲键盘 <span id="key-count">0</span> 次</p>
+            <!-- DEBUG-REMOVE：临时按键诊断面板。 -->
+            <section id="keyhook-debug" aria-labelledby="keyhook-debug-title" hidden>
+              <h3 id="keyhook-debug-title">DEBUG</h3>
+              <div id="keyhook-debug-native"></div>
+              <div>前端计数 <span id="keyhook-debug-keys"></span></div>
+              <div>事件订阅 <span id="keyhook-debug-listener">注册中</span></div>
+            </section>
+            <!-- DEBUG-REMOVE：诊断面板结束。 -->
             <button type="button" id="close-about">关闭</button>
           </section>
           <section id="collection" role="dialog" aria-labelledby="collection-title" data-pet-ui hidden>
