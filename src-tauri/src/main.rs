@@ -2,26 +2,12 @@
 
 use tauri::{DragDropEvent, Emitter, WindowEvent};
 
+mod keyhook;
+
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
-            // rdev uses X11's RECORD extension, which cannot monitor native Wayland input.
-            #[cfg(target_os = "linux")]
-            if std::env::var_os("WAYLAND_DISPLAY").is_some_and(|display| !display.is_empty()) {
-                return Ok(());
-            }
-
-            let handle = app.handle().clone();
-            std::thread::spawn(move || {
-                if let Err(error) = rdev::listen(move |event| {
-                    // Forward only the occurrence of a keypress. No key or text is logged or sent.
-                    if matches!(event.event_type, rdev::EventType::KeyPress(_)) {
-                        let _ = handle.emit("nessie:key", ());
-                    }
-                }) {
-                    eprintln!("Nessie global keyboard listener is unavailable: {error:?}");
-                }
-            });
+            keyhook::start(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {

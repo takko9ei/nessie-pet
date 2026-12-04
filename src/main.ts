@@ -1,6 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
+import working from "./assets/working.webp";
 import type { Item } from "./data/items";
-import { BASE_HEIGHT, BASE_WIDTH, movementBounds, type Point } from "./pet/geometry";
+import { BASE_HEIGHT, BASE_WIDTH, DESKTOP_WINDOW_SIZE, movementBounds, SPRITE_SIZE, type Point } from "./pet/geometry";
 import { Gesture } from "./pet/gesture";
 import { Pet } from "./pet/machine";
 import { createPlatform, isTauri } from "./platform";
@@ -35,13 +36,20 @@ async function start(): Promise<void> {
   const content = document.querySelector<HTMLElement>("#pet-content")!;
   const reopen = document.querySelector<HTMLButtonElement>("#reopen")!;
   const sprite = document.querySelector<HTMLElement>("#sprite")!;
+  const windowSize = isTauri ? DESKTOP_WINDOW_SIZE : SPRITE_SIZE;
   petWindow.style.setProperty("--base-width", `${BASE_WIDTH}px`);
   petWindow.style.setProperty("--base-height", `${BASE_HEIGHT}px`);
+  petWindow.style.setProperty("--window-width", `${windowSize.width}px`);
+  petWindow.style.setProperty("--window-height", `${windowSize.height}px`);
+  stage.addEventListener("mousedown", (event) => event.preventDefault());
+  const workingImage = new Image();
+  workingImage.src = working;
+  void workingImage.decode().catch((error) => console.warn("Nessie 打字动画预热解码失败", error));
   sprite.innerHTML = nessieSprite;
   const hitTest = await createHitTest(sprite);
   const settings = loadSettings();
-  const typing = new TypingTracker();
-  const animator = new Animator(sprite);
+  const typing = new TypingTracker(settings.typing);
+  const animator = new Animator(sprite, isTauri);
   const focus = new FocusTimer();
   const night = new NightRoutine();
   const loot = new LootPop(document.querySelector("#loot")!, settings.collection);
@@ -61,6 +69,7 @@ async function start(): Promise<void> {
 
   const platform = await createPlatform(stage, petWindow, reopen, capturesPointer, overPet, () => geometryChanged());
   let scale = await platform.setScale(settings.scale);
+  applyTopmost();
   let appliedScale = settings.scale;
   const initialBounds = boundsFor(scale);
   const initialPosition = settings.position ?? {
@@ -73,6 +82,7 @@ async function start(): Promise<void> {
     document.querySelector("#about")!,
     document.querySelector("#collection")!,
     sprite,
+    platform.isTauri,
     onAction,
   );
   geometryChanged = () => { void resize(); };
@@ -98,7 +108,7 @@ async function start(): Promise<void> {
   if (platform.isTauri) {
     document.addEventListener("contextmenu", (event) => event.preventDefault());
     void listen("nessie:key", () => onKey(performance.now())).catch((error) => {
-      console.warn("Nessie could not subscribe to keypresses", error);
+      console.warn("Nessie 无法订阅按键事件", error);
     });
   } else {
     window.addEventListener("keydown", () => onKey(performance.now()));
@@ -116,7 +126,7 @@ async function start(): Promise<void> {
   sprite.addEventListener("keydown", (event) => {
     if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
       event.preventDefault();
-      openMenu(BASE_WIDTH * 0.5, BASE_HEIGHT * 0.44);
+      openMenu(sprite.offsetLeft + BASE_WIDTH * 0.5, sprite.offsetTop + BASE_HEIGHT * 0.44);
     }
     if ((event.key === "Enter" || event.key === " ") && !sizing && !gesture) {
       event.preventDefault();
@@ -136,9 +146,9 @@ async function start(): Promise<void> {
     const hit = hitTest(event.clientX, event.clientY);
     if (!hit || pet.state === "dive" || pet.state === "surface") return;
     event.preventDefault();
-    sprite.focus({ preventScroll: true });
     const now = performance.now();
     pet.touch(now);
+    // 拖拽只累加屏幕坐标的位移，精灵在窗口内的留白无需再次扣除。
     gesture = new Gesture(event.pointerId, sample(event, now), { ...pet.position }, hit === "head");
     sprite.setPointerCapture(event.pointerId);
   });
@@ -196,8 +206,7 @@ async function start(): Promise<void> {
   }
 
   function onKey(now: number): void {
-    if (closed) return;
-    typing.hit(now);
+    if (closed || !typing.hit(now)) return;
     if (settings.keys < Number.MAX_SAFE_INTEGER) settings.keys++;
     if (pet.seated && !menu.visible) pet.touch(now);
     menu.refreshAbout(settings.affection, settings.keys);
@@ -312,7 +321,7 @@ async function start(): Promise<void> {
   function render(now: number, dt: number, nightTime: boolean): void {
     const depth = pet.submersion(now);
     const height = BASE_HEIGHT * scale;
-    // Keep a transparent strip of the desktop window on screen so the webview can finish the dive.
+    // 潜水位移沿用精灵高度，桌面窗口上缘仍留在屏内，网页视图可以播完动画。
     const offset = depth * Math.max(0, height - (platform.isTauri ? 2 : 0));
     const position = { x: pet.position.x, y: pet.position.y + (platform.canMove ? offset : 0) };
     if (platform.isTauri && platform.canMove) {
@@ -356,7 +365,7 @@ async function start(): Promise<void> {
   }
 
   function boundsFor(actualScale: number) {
-    const bounds = movementBounds(platform.getWorkArea(), actualScale);
+    const bounds = movementBounds(platform.getWorkArea(), actualScale, windowSize);
     if (platform.canMove) return bounds;
     return { left: bounds.left, right: bounds.left, top: bounds.ground, ground: bounds.ground };
   }
@@ -389,6 +398,12 @@ async function start(): Promise<void> {
     if (pet.state === "dive" || pet.state === "surface") return;
     pet.touch(performance.now());
     menu.open(x, y, settings, pet.state === "sleep", focus.active, pet.seated);
+  }
+
+  function applyTopmost(): void {
+    void platform.setAlwaysOnTop(settings.topmost).catch((error) => {
+      console.warn("Nessie 无法设置窗口置顶", error);
+    });
   }
 
   function onAction(action: Action): void {
@@ -429,6 +444,16 @@ async function start(): Promise<void> {
       case "sound":
         settings.sound = !settings.sound;
         persistSettings();
+        break;
+      case "typing":
+        settings.typing = !settings.typing;
+        typing.setEnabled(settings.typing);
+        persistSettings();
+        break;
+      case "topmost":
+        settings.topmost = !settings.topmost;
+        persistSettings();
+        applyTopmost();
         break;
       case "sleep":
         pet.sleep(now);

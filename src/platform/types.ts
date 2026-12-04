@@ -8,6 +8,7 @@ export interface Platform {
   getPosition(): Promise<Point | null>;
   setPosition(position: Point): void;
   setScale(scale: number): Promise<number>;
+  setAlwaysOnTop(value: boolean): Promise<void>;
   onFileDrop(receive: (files: FileFood[]) => void): void;
   close(): Promise<void>;
 }

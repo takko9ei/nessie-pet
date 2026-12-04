@@ -19,13 +19,15 @@ export interface MovementBounds {
 
 export const BASE_WIDTH = 300;
 export const BASE_HEIGHT = 362;
+export const SPRITE_SIZE = { width: BASE_WIDTH, height: BASE_HEIGHT };
+export const DESKTOP_WINDOW_SIZE = { width: 400, height: 470 };
 
-export function movementBounds(area: WorkArea, scale: number): MovementBounds {
+export function movementBounds(area: WorkArea, scale: number, size: { width: number; height: number }): MovementBounds {
   return {
     left: area.left,
-    right: Math.max(area.left, area.right - BASE_WIDTH * scale),
+    right: Math.max(area.left, area.right - size.width * scale),
     top: area.top,
-    ground: Math.max(area.top, area.bottom - BASE_HEIGHT * scale),
+    ground: Math.max(area.top, area.bottom - size.height * scale),
   };
 }
 

@@ -23,4 +23,22 @@ describe("TypingTracker", () => {
     expect(tracker.active(1_949)).toBe(true);
     expect(tracker.active(1_950)).toBe(false);
   });
+
+  it("启动时关闭打字陪伴会忽略按键", () => {
+    const tracker = new TypingTracker(false);
+    expect(tracker.hit(100)).toBe(false);
+    expect(tracker.active(100)).toBe(false);
+  });
+
+  it("关闭时立即结束动画，重新开启后等待新按键", () => {
+    const tracker = new TypingTracker();
+    expect(tracker.hit(100)).toBe(true);
+    tracker.setEnabled(false);
+    expect(tracker.active(101)).toBe(false);
+    expect(tracker.hit(200)).toBe(false);
+    tracker.setEnabled(true);
+    expect(tracker.active(201)).toBe(false);
+    expect(tracker.hit(300)).toBe(true);
+    expect(tracker.active(300)).toBe(true);
+  });
 });

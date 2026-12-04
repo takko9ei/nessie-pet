@@ -1,4 +1,4 @@
-import { BASE_HEIGHT, BASE_WIDTH, type Point } from "../pet/geometry";
+import { SPRITE_SIZE, type Point } from "../pet/geometry";
 import { fileFood } from "../systems/feeding";
 import type { Platform } from "./types";
 
@@ -16,10 +16,11 @@ export function webPlatform(stage: HTMLElement, petWindow: HTMLElement, reopen: 
       petWindow.style.setProperty("--y", `${next.y}px`);
     },
     async setScale(scale) {
-      const actual = Math.min(scale, stage.clientWidth / BASE_WIDTH, stage.clientHeight / BASE_HEIGHT);
+      const actual = Math.min(scale, stage.clientWidth / SPRITE_SIZE.width, stage.clientHeight / SPRITE_SIZE.height);
       petWindow.style.setProperty("--scale", String(actual));
       return actual;
     },
+    async setAlwaysOnTop() {},
     onFileDrop(receive) {
       stage.addEventListener("dragover", (event) => {
         event.preventDefault();

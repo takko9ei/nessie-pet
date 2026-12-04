@@ -2,9 +2,9 @@ import { BASE_HEIGHT, BASE_WIDTH } from "../pet/geometry";
 
 type Hit = "body" | "head" | null;
 
-export async function createHitTest(stage: HTMLElement): Promise<(x: number, y: number) => Hit> {
-  const image = stage.querySelector<HTMLImageElement>("#eyes-open")!;
-  const layers = ["#flight", "#flip", "#squash"].map((id) => stage.querySelector<HTMLElement>(id)!);
+export async function createHitTest(sprite: HTMLElement): Promise<(x: number, y: number) => Hit> {
+  const image = sprite.querySelector<HTMLImageElement>("#eyes-open")!;
+  const layers = ["#flight", "#flip", "#squash"].map((id) => sprite.querySelector<HTMLElement>(id)!);
   await image.decode();
 
   const imageHeight = BASE_WIDTH * image.naturalHeight / image.naturalWidth;
@@ -16,11 +16,11 @@ export async function createHitTest(stage: HTMLElement): Promise<(x: number, y: 
   const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
 
   return (x, y) => {
-    if (!stage.contains(document.elementFromPoint(x, y))) return null;
-    const rect = stage.getBoundingClientRect();
+    if (!sprite.contains(document.elementFromPoint(x, y))) return null;
+    const rect = sprite.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
 
-    // Undo the window's scale and the sprite's transforms from the outside in.
+    // 用精灵矩形扣除窗口留白，再逐层逆变换回精灵原图坐标。
     let point = new DOMPoint(
       (x - rect.left) * BASE_WIDTH / rect.width,
       (y - rect.top) * BASE_HEIGHT / rect.height - (BASE_HEIGHT - imageHeight),

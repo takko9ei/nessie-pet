@@ -1,6 +1,6 @@
 [package]
 name = "nessie-pet"
-version = "0.6.2"
+version = "0.7.0"
 description = "Nessie desktop pet"
 edition = "2021"
 
@@ -8,5 +8,11 @@ edition = "2021"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-rdev = "0.5"
 tauri = { version = "2", features = ["macos-private-api"] }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+rdev = "0.5"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# crates.io 的 0.5.3 未包含后台线程访问键盘布局的修复（Narsil/rdev#147）。
+rdev_macos = { package = "rdev", version = "0.5.3", git = "https://github.com/Narsil/rdev", rev = "73123959276f0f29972b94e654f04614ba3826d2" }

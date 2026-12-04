@@ -1,10 +1,10 @@
-import { BASE_HEIGHT, BASE_WIDTH, clamp } from "../pet/geometry";
+import { clamp } from "../pet/geometry";
 import { affectionLevel } from "../systems/affection";
 import { SCALES, type Scale, type Settings } from "../systems/storage";
 import { CollectionPanel } from "./collection";
 
 export type Action = "pet" | "roam" | "sound" | "sleep" | "about" | "quit"
-  | "snack" | "dive" | "focus" | "collection" | { scale: Scale };
+  | "snack" | "dive" | "focus" | "collection" | "typing" | "topmost" | { scale: Scale };
 
 export class Menu {
   private readonly buttons: HTMLButtonElement[];
@@ -15,13 +15,15 @@ export class Menu {
     private readonly about: HTMLElement,
     collection: HTMLElement,
     private readonly source: HTMLElement,
+    isTauri: boolean,
     onAction: (action: Action) => void,
   ) {
     this.collection = new CollectionPanel(collection, () => this.close(true));
-    this.buttons = Array.from(element.querySelectorAll("button"));
+    this.button("topmost").hidden = !isTauri;
+    this.buttons = Array.from(element.querySelectorAll("button:not([hidden])"));
     element.addEventListener("click", (event) => {
       const button = (event.target as Element).closest("button");
-      if (!button) return;
+      if (!button || button.hidden || button.disabled) return;
       this.close(true);
       const scale = SCALES.find((value) => value === Number(button.dataset.scale));
       if (scale !== undefined) onAction({ scale });
@@ -64,10 +66,10 @@ export class Menu {
   open(x: number, y: number, settings: Settings, sleeping: boolean, focusing: boolean, seated: boolean): void {
     this.close();
     this.element.hidden = false;
-    this.element.querySelector("#roaming-status")!.textContent = settings.roaming ? "开" : "关";
-    this.button("roam").setAttribute("aria-checked", String(settings.roaming));
-    this.element.querySelector("#sound-status")!.textContent = settings.sound ? "开" : "关";
-    this.button("sound").setAttribute("aria-checked", String(settings.sound));
+    this.syncToggle("roam", settings.roaming);
+    this.syncToggle("sound", settings.sound);
+    this.syncToggle("typing", settings.typing);
+    this.syncToggle("topmost", settings.topmost);
     this.syncFocus(focusing, sleeping);
     this.button("sleep").disabled = sleeping;
     this.button("dive").disabled = !seated;
@@ -76,8 +78,9 @@ export class Menu {
     for (const button of this.buttons) {
       if (button.dataset.scale) button.setAttribute("aria-checked", String(Number(button.dataset.scale) === settings.scale));
     }
-    this.element.style.left = `${clamp(x, 6, BASE_WIDTH - this.element.offsetWidth - 6)}px`;
-    this.element.style.top = `${clamp(y, 6, BASE_HEIGHT - this.element.offsetHeight - 6)}px`;
+    const content = this.element.parentElement!;
+    this.element.style.left = `${clamp(x, 6, content.clientWidth - this.element.offsetWidth - 6)}px`;
+    this.element.style.top = `${clamp(y, 6, content.clientHeight - this.element.offsetHeight - 6)}px`;
     this.buttons.find((button) => !button.disabled)?.focus({ preventScroll: true });
   }
 
@@ -101,6 +104,12 @@ export class Menu {
 
   private button(action: string): HTMLButtonElement {
     return this.element.querySelector<HTMLButtonElement>(`[data-action="${action}"]`)!;
+  }
+
+  private syncToggle(action: string, enabled: boolean): void {
+    const button = this.button(action);
+    button.setAttribute("aria-checked", String(enabled));
+    button.querySelector(".menu-status")!.textContent = enabled ? "开" : "关";
   }
 
   close(restoreFocus = false): void {

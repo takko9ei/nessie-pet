@@ -8,6 +8,8 @@ export interface Settings {
   scale: Scale;
   roaming: boolean;
   sound: boolean;
+  typing: boolean;
+  topmost: boolean;
   affection: number;
   keys: number;
   position: Point | null;
@@ -19,7 +21,8 @@ const KEY = "nessie-pet:v1:settings";
 
 export function loadSettings(): Settings {
   const defaults: Settings = {
-    scale: 1, roaming: true, sound: true, affection: 0, keys: 0, position: null, collection: {}, lastLaunch: null,
+    scale: 1, roaming: true, sound: true, typing: true, topmost: true,
+    affection: 0, keys: 0, position: null, collection: {}, lastLaunch: null,
   };
   try {
     const saved: Partial<Settings> | null = JSON.parse(localStorage.getItem(KEY) ?? "null");
@@ -27,6 +30,8 @@ export function loadSettings(): Settings {
       if (SCALES.includes(saved.scale as Scale)) defaults.scale = saved.scale as Scale;
       if (typeof saved.roaming === "boolean") defaults.roaming = saved.roaming;
       if (typeof saved.sound === "boolean") defaults.sound = saved.sound;
+      if (typeof saved.typing === "boolean") defaults.typing = saved.typing;
+      if (typeof saved.topmost === "boolean") defaults.topmost = saved.topmost;
       if (typeof saved.affection === "number" && Number.isSafeInteger(saved.affection) && saved.affection >= 0) {
         defaults.affection = saved.affection;
       }

@@ -1,4 +1,5 @@
 import { EAT_FOR, type Pet } from "../pet/machine";
+import { fitDesktopPose } from "./pose";
 
 const head = { x: 65.5, y: 12.5 };
 const mouth = { x: 87, y: 20 };
@@ -33,7 +34,7 @@ export class Animator {
   private facing = 1;
   private readonly particles: Heart[] = [];
 
-  constructor(private readonly stage: HTMLElement) {
+  constructor(private readonly stage: HTMLElement, private readonly desktop: boolean) {
     const part = (id: string) => stage.querySelector<SVGElement>(`#${id}`)!;
     this.flight = stage.querySelector<HTMLElement>("#flight")!;
     this.body = stage.querySelector<HTMLElement>("#squash")!;
@@ -109,10 +110,19 @@ export class Animator {
     const stretch = pet.state === "idle" ? Math.max(0, 1 - (now - pet.stretchStarted) / 1_050) : 0;
     const sx = 1 - 0.38 * this.squash - breathing * 0.5;
     const sy = 1 + this.squash + breathing + Math.sin(stretch * Math.PI) * 0.025;
-    // Rotate at 96% height and scale about the bottom edge.
+    // 旋转中心在 96% 高度，拉伸以精灵底边为原点。
     this.body.style.transform =
       `translateY(${bob}px) translateY(-4%) rotate(${rotation + nod}deg) translateY(4%) scale(${sx}, ${sy})`;
-    this.flight.style.transform = `translateY(${sink - jump}px) rotate(${pet.tilt}deg)`;
+    const travelY = sink - jump;
+    const flight = `translateY(${travelY}px) rotate(${pet.tilt}deg)`;
+    if (this.desktop && !sink) {
+      const { x, y, scale } = fitDesktopPose({
+        rotation: rotation + nod, tilt: pet.tilt, facing: this.facing, scaleX: sx, scaleY: sy, bob, travelY,
+      });
+      this.flight.style.transform = `translate(${x}px, ${y}px) scale(${scale}) ${flight}`;
+    } else {
+      this.flight.style.transform = flight;
+    }
     this.food.toggleAttribute("hidden", !eating);
     if (eating) this.food.style.opacity = String(Math.min(1, Math.max(0, (1 - chew) * 5)));
 

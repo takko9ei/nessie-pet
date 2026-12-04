@@ -23,10 +23,16 @@
             <button type="button" role="menuitem" data-action="focus">开始专注 25 分钟</button>
             <button type="button" role="menuitem" data-action="collection">收藏柜</button>
             <button type="button" role="menuitemcheckbox" data-action="roam" aria-checked="true">
-              散步 <span id="roaming-status" aria-hidden="true"></span>
+              散步 <span class="menu-status" aria-hidden="true"></span>
             </button>
             <button type="button" role="menuitemcheckbox" data-action="sound" aria-checked="true">
-              声音 <span id="sound-status" aria-hidden="true"></span>
+              声音 <span class="menu-status" aria-hidden="true"></span>
+            </button>
+            <button type="button" role="menuitemcheckbox" data-action="typing" aria-checked="true">
+              打字陪伴 <span class="menu-status" aria-hidden="true"></span>
+            </button>
+            <button type="button" role="menuitemcheckbox" data-action="topmost" aria-checked="true" hidden>
+              保持在窗口顶层 <span class="menu-status" aria-hidden="true"></span>
             </button>
             <div class="menu-sizes" role="group" aria-label="大小">
               <span aria-hidden="true">大小</span>
@@ -40,7 +46,7 @@
             <button type="button" role="menuitem" data-action="quit">退出</button>
           </div>
           <section id="about" role="dialog" aria-labelledby="about-title" data-pet-ui hidden>
-            <h2 id="about-title">Nessie <small>v0.6.0</small></h2>
+            <h2 id="about-title">Nessie <small>v0.7.0</small></h2>
             <p>一只住在桌面上的绿色小水怪。</p>
             <p>好感度 <strong id="affection">初识 · 0</strong></p>
             <p>敲键盘 <span id="key-count">0</span> 次</p>

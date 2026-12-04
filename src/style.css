@@ -4,7 +4,13 @@
   color-scheme: light;
 }
 
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus, :focus-visible { outline: none; }
 [hidden] { display: none !important; }
 
 html, body {
@@ -69,15 +75,15 @@ body {
   --y: 0px;
   position: absolute;
   inset: 0 auto auto 0;
-  width: calc(var(--base-width) * var(--scale));
-  height: calc(var(--base-height) * var(--scale));
+  width: calc(var(--window-width) * var(--scale));
+  height: calc(var(--window-height) * var(--scale));
   transform: translate3d(var(--x), var(--y), 0);
   pointer-events: none;
 }
 
 #pet-content {
-  width: var(--base-width);
-  height: var(--base-height);
+  width: var(--window-width);
+  height: var(--window-height);
   position: relative;
   transform: scale(var(--scale));
   transform-origin: top left;
@@ -92,9 +98,11 @@ body {
   touch-action: none;
 }
 
-#sprite:focus-visible {
-  outline: 2px dashed #a1c985;
-  outline-offset: -6px;
+[data-mode="tauri"] #sprite {
+  inset: auto 0 0;
+  width: var(--base-width);
+  height: var(--base-height);
+  margin-inline: auto;
 }
 
 #sprite[data-hit="body"] { cursor: grab; }
@@ -125,7 +133,7 @@ body {
   pointer-events: none;
 }
 
-/* Keep the sprite's alpha hit test reachable while #squash is hidden. */
+/* 打字时即使隐藏 #squash，精灵仍可接收命中检测。 */
 #stage.typing #sprite { pointer-events: auto; }
 #stage.typing #squash { visibility: hidden; }
 #stage.typing #working { display: block !important; }
@@ -170,10 +178,12 @@ body {
   line-height: 1.3;
 }
 
-.loot-name { background: #fbf6e8; font-size: 12px; font-weight: 600; }
-.loot-rarity { background: #e8eed9; font-size: 10px; }
-[data-rarity="heirloom"] .loot-rarity { background: #dceee8; }
-[data-rarity="mythic"] .loot-rarity { background: #f6e7b4; }
+.loot-name { font-size: 12px; font-weight: 600; }
+.loot-rarity { font-size: 10px; }
+[data-mode="web"] .loot-name { background: #fbf6e8; }
+[data-mode="web"] .loot-rarity { background: #e8eed9; }
+[data-mode="web"] [data-rarity="heirloom"] .loot-rarity { background: #dceee8; }
+[data-mode="web"] [data-rarity="mythic"] .loot-rarity { background: #f6e7b4; }
 
 @keyframes loot-rise {
   from { opacity: 0; transform: translateY(9px); }
@@ -193,11 +203,21 @@ body {
   position: absolute;
   pointer-events: auto;
   color: #283c2d;
+}
+
+[data-mode="web"] [data-pet-ui] {
   background: #fbf6e8;
   border: 1px solid #a7b28e;
   border-radius: 13px;
   box-shadow: 0 6px 20px #1a32293d;
 }
+
+[data-mode="tauri"] :is([data-pet-ui], .loot-card, #startup-error) {
+  color: #fff8e8;
+  text-shadow: 0 1px 2px #18241d, 0 0 3px #18241d, 0 0 6px #18241d;
+}
+
+[data-mode="tauri"] button:enabled:is(:hover, :focus-visible) { text-decoration: underline; }
 
 #context-menu {
   width: 218px;
@@ -205,9 +225,14 @@ body {
 }
 
 button {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  background: transparent;
   font: inherit;
   color: inherit;
   cursor: pointer;
+  text-shadow: inherit;
 }
 
 #context-menu button {
@@ -216,20 +241,17 @@ button {
   align-items: center;
   justify-content: space-between;
   text-align: left;
-  border: 0;
   border-radius: 7px;
-  background: transparent;
   padding: 3px 9px;
   min-height: 24px;
   font-size: 14px;
 }
 
-#context-menu button:hover, #context-menu button:focus-visible {
-  outline: none;
+[data-mode="web"] #context-menu button:enabled:is(:hover, :focus-visible) {
   background: #e3ead3;
 }
 
-#roaming-status, #sound-status { color: #486d42; }
+[data-mode="web"] .menu-status { color: #486d42; }
 
 .menu-sizes {
   display: grid;
@@ -237,8 +259,9 @@ button {
   align-items: center;
   margin: 3px 0;
   padding: 4px 2px;
-  border-block: 1px solid #e2e3cc;
 }
+
+[data-mode="web"] .menu-sizes { border-block: 1px solid #e2e3cc; }
 
 .menu-sizes span {
   padding-left: 7px;
@@ -246,7 +269,8 @@ button {
 }
 
 #context-menu .menu-sizes button { justify-content: center; padding-inline: 0; }
-#context-menu .menu-sizes [aria-checked="true"] { background: #cfdfbe; font-weight: 700; }
+#context-menu .menu-sizes [aria-checked="true"] { font-weight: 700; }
+[data-mode="web"] #context-menu .menu-sizes [aria-checked="true"] { background: #cfdfbe; }
 
 #about {
   top: 54px;
@@ -261,13 +285,17 @@ button {
   font: 400 30px Georgia, serif;
 }
 
-#about small { font: 12px system-ui, sans-serif; color: #527150; }
+#about small { font: 12px system-ui, sans-serif; }
+[data-mode="web"] #about small { color: #527150; }
 #about p { margin: 10px 0; font-size: 14px; }
 
 #about button, #reopen, .collection-header button {
+  padding: 5px 13px;
+}
+
+[data-mode="web"] :is(#about button, #reopen, .collection-header button) {
   border-radius: 7px;
   border: 1px solid #a7b28e;
-  padding: 5px 13px;
   background: #e8eed9;
   color: #283c2d;
 }
@@ -280,6 +308,9 @@ button {
 
 #startup-error {
   padding: 9px 12px;
+}
+
+[data-mode="web"] #startup-error {
   background: #faf4e4;
   color: #354236;
   border-radius: 8px;
@@ -288,7 +319,7 @@ button {
 #pet-window.submerged { visibility: hidden; }
 #pet-window.file-over #squash img { filter: drop-shadow(0 0 5px #f7e5a4); }
 
-#context-menu button:disabled { opacity: .5; cursor: default; background: transparent; }
+#context-menu button:disabled { opacity: .5; cursor: default; }
 
 #collection {
   inset: 9px;
@@ -306,9 +337,10 @@ button {
 
 #collection-progress {
   margin: 3px 0 6px;
-  color: #486d42;
   font-size: 12px;
 }
+
+[data-mode="web"] #collection-progress { color: #486d42; }
 
 #collection-grid {
   display: grid;
@@ -323,20 +355,23 @@ button {
   gap: 2px;
   min-height: 55px;
   padding: 3px 1px;
-  border: 1px solid #c9d2ae;
-  border-radius: 7px;
-  background: #e8eed9;
   font-size: 10px;
   text-align: center;
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
 
-.collection-card[data-rarity="heirloom"] { background: #dceee8; border-color: #a9c7b8; }
-.collection-card[data-rarity="mythic"] { background: #f6e7b4; border-color: #d4b765; }
-.collection-card:focus-visible { outline: 2px solid #486d42; outline-offset: -2px; }
+[data-mode="web"] .collection-card {
+  border: 1px solid #c9d2ae;
+  border-radius: 7px;
+  background: #e8eed9;
+}
+
+[data-mode="web"] .collection-card[data-rarity="heirloom"] { background: #dceee8; border-color: #a9c7b8; }
+[data-mode="web"] .collection-card[data-rarity="mythic"] { background: #f6e7b4; border-color: #d4b765; }
+[data-mode="web"] .collection-card:focus-visible { text-decoration: underline; }
 .collection-image { width: 100%; height: 34px; object-fit: contain; }
-.collection-card.locked { color: #656d5b; border-color: #dfdfcd; background: #efeee2; }
+[data-mode="web"] .collection-card.locked { color: #656d5b; border-color: #dfdfcd; background: #efeee2; }
 .silhouette { filter: brightness(0); opacity: .3; }
 
 #collection-details {

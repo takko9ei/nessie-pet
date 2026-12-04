@@ -1,8 +1,17 @@
 export class TypingTracker {
   private lastHit = -Infinity;
 
-  hit(now: number): void {
+  constructor(private enabled = true) {}
+
+  setEnabled(enabled: boolean): void {
+    this.enabled = enabled;
+    if (!enabled) this.lastHit = -Infinity;
+  }
+
+  hit(now: number): boolean {
+    if (!this.enabled) return false;
     this.lastHit = now;
+    return true;
   }
 
   active(now: number): boolean {
