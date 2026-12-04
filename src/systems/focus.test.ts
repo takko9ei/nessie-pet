@@ -56,4 +56,15 @@ describe("focus", () => {
     expect(pet.state).toBe("idle");
     expect(focus.update(FOCUS_DURATION)).toBeUndefined();
   });
+
+  it("holds a previously scheduled bedtime until focus ends", () => {
+    const pet = new Pet({ x: 100, y: bounds.ground }, bounds, 0);
+    expect(pet.scheduleNightSleep(500)).toBe(true);
+    pet.setFocus(true, 1_000);
+    pet.update(2_000, 0.016, false);
+    expect(pet.state).toBe("focus");
+    pet.setFocus(false, 3_000);
+    pet.update(3_016, 0.016, false);
+    expect(pet.state).toBe("sleep");
+  });
 });

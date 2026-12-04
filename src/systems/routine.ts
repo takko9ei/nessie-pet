@@ -1,4 +1,4 @@
-export type DayPeriod = "morning" | "noon" | "evening" | "night";
+type DayPeriod = "morning" | "noon" | "evening" | "night";
 
 export function dayPeriod(date: Date): DayPeriod {
   const hour = date.getHours();

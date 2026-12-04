@@ -1,5 +1,5 @@
 import type { Point } from "../pet/geometry";
-import { parseCollection, type Collection } from "./collection";
+import { parseCollection, type Collection, type CollectionEntry } from "./collection";
 
 export const SCALES = [0.7, 1, 1.4, 1.8] as const;
 export type Scale = (typeof SCALES)[number];
@@ -19,13 +19,17 @@ export interface Settings {
 
 const KEY = "nessie-pet:v1:settings";
 
-export function loadSettings(): Settings {
+type SavedSettings = Partial<Omit<Settings, "collection">> & {
+  collection?: Collection & { "samurai-nessy"?: CollectionEntry };
+};
+
+export function loadSettings(onMigrationSaveFailed?: () => void): Settings {
   const defaults: Settings = {
     scale: 1, roaming: true, sound: true, typing: true, topmost: true,
     affection: 0, keys: 0, position: null, collection: {}, lastLaunch: null,
   };
   try {
-    const saved: Partial<Settings> | null = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    const saved: SavedSettings | null = JSON.parse(localStorage.getItem(KEY) ?? "null");
     if (saved) {
       if (SCALES.includes(saved.scale as Scale)) defaults.scale = saved.scale as Scale;
       if (typeof saved.roaming === "boolean") defaults.roaming = saved.roaming;
@@ -43,6 +47,19 @@ export function loadSettings(): Settings {
       if (saved.position && Number.isFinite(saved.position.x) && Number.isFinite(saved.position.y)) {
         defaults.position = saved.position;
       }
+      if (saved.collection && Object.hasOwn(saved.collection, "samurai-nessy")) {
+        const id = "patchwork-nessy";
+        const legacy = parseCollection({ [id]: saved.collection["samurai-nessy"] })[id];
+        const current = defaults.collection[id];
+        if (legacy) {
+          defaults.collection[id] = current ? {
+            count: Math.min(Number.MAX_SAFE_INTEGER, current.count + legacy.count),
+            firstFound: Date.parse(legacy.firstFound) < Date.parse(current.firstFound)
+              ? legacy.firstFound : current.firstFound,
+          } : legacy;
+        }
+        if (!saveSettings(defaults)) onMigrationSaveFailed?.();
+      }
     }
   } catch {
     // A blocked store or malformed value should not stop the pet.
@@ -50,10 +67,12 @@ export function loadSettings(): Settings {
   return defaults;
 }
 
-export function saveSettings(settings: Settings): void {
+export function saveSettings(settings: Settings): boolean {
   try {
     localStorage.setItem(KEY, JSON.stringify(settings));
+    return true;
   } catch {
     // Settings still work for the rest of this session.
+    return false;
   }
 }

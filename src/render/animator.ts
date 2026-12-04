@@ -32,6 +32,7 @@ export class Animator {
   private squash = 0;
   private springSpeed = 0;
   private facing = 1;
+  private effectsFacing = 1;
   private readonly particles: Heart[] = [];
 
   constructor(private readonly stage: HTMLElement) {
@@ -76,7 +77,7 @@ export class Animator {
     this.jumpAt = now;
   }
 
-  draw(pet: Pet, now: number, seconds: number, affection: number, night: boolean, sink: number): void {
+  draw(pet: Pet, now: number, seconds: number, affection: number, night: boolean, sink: number, typing: boolean): void {
     const walking = pet.state === "walk";
     const sleeping = pet.state === "sleep";
     const dizzy = pet.state === "dizzy";
@@ -101,7 +102,6 @@ export class Animator {
     if (pet.facing !== this.facing) {
       this.facing = pet.facing;
       this.stage.classList.toggle("facing-left", this.facing === -1);
-      this.placeEffects();
     }
     const rotation = walking ? Math.sin(steps) * 1.2
       : dizzy ? Math.sin(now * 0.022) * 5
@@ -110,9 +110,6 @@ export class Animator {
     const stretch = pet.state === "idle" ? Math.max(0, 1 - (now - pet.stretchStarted) / 1_050) : 0;
     const sx = 1 - 0.38 * this.squash - breathing * 0.5;
     const sy = 1 + this.squash + breathing + Math.sin(stretch * Math.PI) * 0.025;
-    // 旋转中心在 96% 高度，拉伸以精灵底边为原点。
-    this.body.style.transform =
-      `translateY(${bob}px) translateY(-4%) rotate(${rotation + nod}deg) translateY(4%) scale(${sx}, ${sy})`;
     const travelY = sink - jump;
     const flight = `translateY(${travelY}px) rotate(${pet.tilt}deg)`;
     if (!sink) {
@@ -123,9 +120,6 @@ export class Animator {
     } else {
       this.flight.style.transform = flight;
     }
-    this.food.toggleAttribute("hidden", !eating);
-    if (eating) this.food.style.opacity = String(Math.min(1, Math.max(0, (1 - chew) * 5)));
-
     if (now >= this.nextBlink) {
       this.blinkUntil = now + 140;
       this.nextBlink = now + this.blinkDelay();
@@ -134,6 +128,19 @@ export class Animator {
       this.nextDoze = now + 1_800 + Math.random() * 1_200;
       if (Math.random() < 0.6) this.dozeUntil = now + 1_100;
     }
+    this.drawHearts(now, !typing);
+    if (typing) return;
+
+    if (this.facing !== this.effectsFacing) {
+      this.effectsFacing = this.facing;
+      this.placeEffects();
+    }
+    // 旋转中心在 96% 高度，拉伸以精灵底边为原点。
+    this.body.style.transform =
+      `translateY(${bob}px) translateY(-4%) rotate(${rotation + nod}deg) translateY(4%) scale(${sx}, ${sy})`;
+    this.food.toggleAttribute("hidden", !eating);
+    if (eating) this.food.style.opacity = String(Math.min(1, Math.max(0, (1 - chew) * 5)));
+
     const drowsy = night && pet.state === "idle" && now < this.dozeUntil;
     this.stage.classList.toggle("eyes-shut", sleeping || drowsy || now < this.blinkUntil);
 
@@ -186,13 +193,16 @@ export class Animator {
           `translate(${(i - 2.5) * 7 + this.facing * phase * (6 + i * 3)} ${phase * 52})`);
       });
     }
+  }
+
+  private drawHearts(now: number, visible: boolean): void {
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const { path, born, offset } = this.particles[i];
       const phase = (now - born) / 1_050;
       if (phase >= 1) {
         path.remove();
         this.particles.splice(i, 1);
-      } else {
+      } else if (visible) {
         path.setAttribute("opacity", String(1 - phase * phase));
         path.setAttribute("transform",
           `translate(${offset * phase} ${-phase * 35}) scale(${0.55 + phase * 0.56})`);

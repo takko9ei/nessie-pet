@@ -52,6 +52,15 @@ describe("dive and collection", () => {
     });
   });
 
+  it("keeps a saturated collection entry readable after another find", () => {
+    const [item] = items;
+    const date = new Date("2026-12-04T08:00:00.000Z");
+    const entry = { count: Number.MAX_SAFE_INTEGER, firstFound: date.toISOString() };
+    const collection: Collection = { [item.id]: { ...entry } };
+    expect(collectItem(collection, item, date)).toEqual({ duplicate: true, affection: 3 });
+    expect(parseCollection(collection)).toEqual({ [item.id]: entry });
+  });
+
   it("submerges, stays hidden, and surfaces at a new x with one reward", () => {
     const pet = new Pet({ x: 100, y: 400 }, { left: 10, right: 710, top: 0, ground: 400 }, 0, () => 0.5);
     expect(pet.dive(0)).toBe(true);

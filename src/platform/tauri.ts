@@ -119,6 +119,7 @@ export async function tauriPlatform(
       petWindow.style.setProperty("--scale", String(scale));
       return scale;
     },
+    getAlwaysOnTop: () => native.isAlwaysOnTop(),
     setAlwaysOnTop(value) {
       const change = topmostChange.then(() => native.setAlwaysOnTop(value));
       topmostChange = change.catch(() => {});

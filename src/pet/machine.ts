@@ -1,8 +1,8 @@
 import { clamp, type MovementBounds, type Point } from "./geometry";
 
-export type PetState = "idle" | "walk" | "dragged" | "falling" | "dizzy" | "petted" | "sleep" | "dive" | "surface" | "focus" | "eat";
+type PetState = "idle" | "walk" | "dragged" | "falling" | "dizzy" | "petted" | "sleep" | "dive" | "surface" | "focus" | "eat";
 type Event = "walk" | "stop" | "grab" | "release" | "land" | "crash" | "recover" | "pet" | "rest" | "wake" | "dive" | "surface" | "focus" | "eat";
-export type PetEffect =
+type PetEffect =
   | { type: "pet" | "wake" | "dive-return" }
   | { type: "impact"; strength: number };
 
@@ -25,7 +25,7 @@ const transitions: Record<PetState, Partial<Record<Event, PetState>>> = {
 export const GRAVITY = 2600;
 export const SLEEP_AFTER = 180_000;
 export const DIZZY_FOR = 1_200;
-export const PET_INTERVAL = 300;
+const PET_INTERVAL = 300;
 export const EAT_FOR = 1_600;
 export const SINK_FOR = 440;
 export const SURFACE_FOR = 480;
@@ -74,7 +74,7 @@ export class Pet {
       this.fall(now, seconds);
       return;
     }
-    if (this.bedtime !== null && this.seated) {
+    if (!this.focusing && this.bedtime !== null && this.seated) {
       if (now >= this.bedtime) this.transition("rest", now);
       return;
     }

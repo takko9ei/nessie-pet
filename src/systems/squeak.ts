@@ -5,7 +5,7 @@ import squeakUrl from "../assets/squeak.mp3";
 
 export type SqueakKind = "press" | "happy" | "sleepy" | "pop" | "grab" | "land";
 
-export interface SqueakVoice {
+interface SqueakVoice {
   offset: number; // 秒
   rate: number; // 播放速率（变速变调）
   gain: number; // 0..1
@@ -34,31 +34,54 @@ export function squeakPlayback(kind: SqueakKind): SqueakVoice[] {
   }
 }
 
-let audioContext: AudioContext | undefined;
+let audio: { context: AudioContext; master: GainNode } | undefined;
 let bufferPromise: Promise<AudioBuffer | null> | undefined;
+let enabled = true;
+let mutedCount = 0;
+
+export function setSqueakEnabled(value: boolean): void {
+  if (value === enabled) return;
+  enabled = value;
+  if (!value) mutedCount++;
+  if (audio) audio.master.gain.value = value ? 1 : 0;
+}
 
 function loadBuffer(context: AudioContext): Promise<AudioBuffer | null> {
   bufferPromise ??= fetch(squeakUrl)
-    .then((response) => response.arrayBuffer())
+    .then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.arrayBuffer();
+    })
     .then((data) => context.decodeAudioData(data))
-    .catch(() => null);
+    .catch((error) => {
+      bufferPromise = undefined;
+      console.warn("Nessie 无法加载叫声采样", error);
+      return null;
+    });
   return bufferPromise;
 }
 
 export async function playSqueak(kind: SqueakKind): Promise<void> {
+  if (!enabled) return;
+  const requestedBeforeMute = mutedCount;
   try {
-    audioContext ??= new AudioContext();
-    const context = audioContext;
+    if (!audio) {
+      const context = new AudioContext();
+      const master = context.createGain();
+      master.connect(context.destination);
+      audio = { context, master };
+    }
+    const { context, master } = audio;
     if (context.state === "suspended") {
       const requestedAt = performance.now();
       await context.resume();
       // 浏览器可能等到下一次用户手势才解除暂停。
       if (performance.now() - requestedAt > 180) return;
     }
-    if (context.state !== "running") return;
+    if (context.state !== "running" || requestedBeforeMute !== mutedCount) return;
 
     const buffer = await loadBuffer(context);
-    if (!buffer) return;
+    if (!buffer || requestedBeforeMute !== mutedCount) return;
 
     const now = context.currentTime;
     for (const voice of squeakPlayback(kind)) {
@@ -68,7 +91,7 @@ export async function playSqueak(kind: SqueakKind): Promise<void> {
       // 每声 ±3% 随机变速，避免机械重复感。
       source.playbackRate.value = voice.rate * (0.97 + Math.random() * 0.06);
       envelope.gain.value = voice.gain;
-      source.connect(envelope).connect(context.destination);
+      source.connect(envelope).connect(master);
       source.onended = () => {
         source.disconnect();
         envelope.disconnect();

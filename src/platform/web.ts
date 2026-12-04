@@ -1,10 +1,8 @@
-import { WINDOW_SIZE, type Point } from "../pet/geometry";
+import { WINDOW_SIZE } from "../pet/geometry";
 import { fileFood } from "../systems/feeding";
 import type { Platform } from "./types";
 
 export function webPlatform(stage: HTMLElement, petWindow: HTMLElement, reopen: HTMLElement): Platform {
-  let position: Point | null = null;
-
   return {
     isTauri: false,
     canMove: true,
@@ -12,9 +10,7 @@ export function webPlatform(stage: HTMLElement, petWindow: HTMLElement, reopen: 
       const { width, height } = stage.getBoundingClientRect();
       return { left: 0, top: 0, right: width, bottom: height };
     },
-    getPosition: async () => position,
     setPosition(next) {
-      position = { ...next };
       petWindow.style.setProperty("--x", `${next.x}px`);
       petWindow.style.setProperty("--y", `${next.y}px`);
     },
@@ -24,7 +20,6 @@ export function webPlatform(stage: HTMLElement, petWindow: HTMLElement, reopen: 
       petWindow.style.setProperty("--scale", String(actual));
       return actual;
     },
-    async setAlwaysOnTop() {},
     onFileDrop(receive) {
       stage.addEventListener("dragover", (event) => {
         event.preventDefault();

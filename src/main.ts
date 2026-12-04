@@ -13,7 +13,7 @@ import { collectItem, drawItem } from "./systems/collection";
 import { fileAffection, type FileFood } from "./systems/feeding";
 import { FocusTimer } from "./systems/focus";
 import { dailyLaunch, dayPeriod, NightRoutine } from "./systems/routine";
-import { playSqueak, type SqueakKind } from "./systems/squeak";
+import { playSqueak, setSqueakEnabled, type SqueakKind } from "./systems/squeak";
 import { loadSettings, saveSettings } from "./systems/storage";
 import { TypingTracker } from "./systems/typing";
 import { observeKeyListener, refreshKeyhookDebug } from "./ui/keyhook-debug"; // DEBUG-REMOVE
@@ -28,6 +28,8 @@ interface Treasure {
 }
 
 const KEY_SAVE_INTERVAL = 2_000;
+const POSITION_CHECK_INTERVAL = 800;
+const SAVE_RETRY_INTERVAL = 800;
 
 document.documentElement.dataset.mode = isTauri ? "tauri" : "web";
 
@@ -47,7 +49,9 @@ async function start(): Promise<void> {
   void workingImage.decode().catch((error) => console.warn("Nessie 打字动画预热解码失败", error));
   sprite.innerHTML = nessieSprite;
   const hitTest = await createHitTest(sprite);
-  const settings = loadSettings();
+  let settingsDirty = false;
+  const settings = loadSettings(() => { settingsDirty = true; });
+  setSqueakEnabled(settings.sound);
   const typing = new TypingTracker(settings.typing);
   const animator = new Animator(sprite);
   const focus = new FocusTimer();
@@ -59,17 +63,20 @@ async function start(): Promise<void> {
   let lastPress = -Infinity;
   let gesture: Gesture | undefined;
   let closed = false;
+  let frameId: number | undefined;
   let sizing = false;
   let resizePending = false;
+  let changingTopmost = false;
   let lastPosition: Point | undefined;
-  let lastSaved = 0;
+  let pendingPosition: Point | undefined;
+  let lastPositionCheck = 0;
+  let retrySaveAt = -Infinity;
   let savedKeys = settings.keys;
   let lastKeysSaved = performance.now();
   let geometryChanged = () => {};
 
   const platform = await createPlatform(stage, petWindow, reopen, capturesPointer, overPet, () => geometryChanged());
   let scale = await platform.setScale(settings.scale);
-  applyTopmost();
   let appliedScale = settings.scale;
   const initialBounds = boundsFor(scale);
   const initialPosition = settings.position ?? {
@@ -98,7 +105,8 @@ async function start(): Promise<void> {
     persistSettings();
   }
   if (launch.greet) animator.sparkle(previousTime);
-  requestAnimationFrame(frame);
+  void applyTopmost(settings.topmost, true);
+  queueFrame();
 
   platform.onFileDrop((files) => {
     if (closed || !files.length) return;
@@ -213,7 +221,7 @@ async function start(): Promise<void> {
   }
 
   function squeak(kind: SqueakKind): void {
-    if (settings.sound) void playSqueak(kind);
+    void playSqueak(kind);
   }
 
   function onKey(now: number): void {
@@ -223,7 +231,12 @@ async function start(): Promise<void> {
     menu.refreshAbout(settings.affection, settings.keys);
   }
 
+  function queueFrame(): void {
+    if (!closed && frameId === undefined) frameId = requestAnimationFrame(frame);
+  }
+
   function frame(now: number): void {
+    frameId = undefined;
     if (closed) return;
     const dt = Math.min(Math.max(0, now - previousTime) / 1000, 0.048);
     previousTime = now;
@@ -243,22 +256,25 @@ async function start(): Promise<void> {
       pet.update(now, dt, roaming, settings.affection >= CLOSE_AFFECTION, typingActive);
     }
     applyPetEffects(now, date);
-    if (available && pet.seated) {
+    if (available) {
       if (focusGift) {
-        if (!loot.visible) {
+        // 睡着时照常展示专注奖励卡，无需唤醒宠物。
+        if (!loot.visible && (pet.seated || pet.state === "sleep")) {
           showTreasure(focusGift, now, true);
           focusGift = undefined;
         }
-      } else if (!startMeal(now) && night.ready(now, date) && pet.scheduleNightSleep(now)) {
+      } else if (pet.seated && !startMeal(now) && night.ready(now, date) && pet.scheduleNightSleep(now)) {
         night.reset();
       }
     }
 
-    stage.classList.toggle("typing", typingRecent && pet.seated);
-    render(now, dt, period === "night");
-    if (now - lastSaved >= 800) remember();
-    if (settings.keys !== savedKeys && now - lastKeysSaved >= KEY_SAVE_INTERVAL) persistSettings();
-    requestAnimationFrame(frame);
+    const typingVisible = typingRecent && pet.seated;
+    stage.classList.toggle("typing", typingVisible);
+    render(now, dt, period === "night", typingVisible);
+    if (now - lastPositionCheck >= POSITION_CHECK_INTERVAL) remember();
+    const keysDue = settings.keys !== savedKeys && now - lastKeysSaved >= KEY_SAVE_INTERVAL;
+    if (now >= retrySaveAt && (settingsDirty || pendingPosition || keysDue)) persistSettings();
+    queueFrame();
   }
 
   function startMeal(now: number): boolean {
@@ -271,7 +287,7 @@ async function start(): Promise<void> {
 
   function gainAffection(points: number): boolean {
     const before = affectionLevel(settings.affection);
-    settings.affection += points;
+    settings.affection = Math.min(Number.MAX_SAFE_INTEGER, settings.affection + points);
     persistSettings();
     if (menu.collection.visible) menu.collection.refresh(settings);
     menu.refreshAbout(settings.affection, settings.keys);
@@ -330,7 +346,7 @@ async function start(): Promise<void> {
     }
   }
 
-  function render(now: number, dt: number, nightTime: boolean): void {
+  function render(now: number, dt: number, nightTime: boolean, typingVisible: boolean): void {
     const depth = pet.submersion(now);
     const height = BASE_HEIGHT * scale;
     // 潜水位移沿用精灵高度，桌面窗口上缘仍留在屏内，网页视图可以播完动画。
@@ -344,28 +360,40 @@ async function start(): Promise<void> {
       lastPosition = position;
     }
     petWindow.classList.toggle("submerged", depth === 1);
-    animator.draw(pet, now, dt, settings.affection, nightTime, platform.canMove ? 0 : depth * BASE_HEIGHT);
+    animator.draw(pet, now, dt, settings.affection, nightTime, platform.canMove ? 0 : depth * BASE_HEIGHT, typingVisible);
     sprite.classList.toggle("dragging", pet.state === "dragged");
   }
 
   function persistSettings(force = false): void {
     const now = performance.now();
-    if (settings.keys !== savedKeys && (force || now - lastKeysSaved >= KEY_SAVE_INTERVAL)) {
-      savedKeys = settings.keys;
+    const keys = force || now - lastKeysSaved >= KEY_SAVE_INTERVAL ? settings.keys : savedKeys;
+    const position = pendingPosition ?? settings.position;
+    // Position and menu changes can save independently of the counter.
+    if (!saveSettings({ ...settings, keys, position })) {
+      settingsDirty = true;
+      retrySaveAt = now + SAVE_RETRY_INTERVAL;
+      return;
+    }
+    if (keys !== savedKeys) {
+      savedKeys = keys;
       lastKeysSaved = now;
     }
-    // Position and menu changes can save independently of the counter.
-    saveSettings({ ...settings, keys: savedKeys });
+    settings.position = position;
+    pendingPosition = undefined;
+    settingsDirty = false;
+    retrySaveAt = -Infinity;
   }
 
   function remember(force = false): void {
-    lastSaved = performance.now();
+    const now = performance.now();
+    lastPositionCheck = now;
     const canRememberPosition = platform.canMove && pet.state !== "dragged" && pet.state !== "falling"
       && pet.state !== "dive" && pet.state !== "surface";
+    const position = pendingPosition ?? settings.position;
     const moved = canRememberPosition
-      && (settings.position?.x !== pet.position.x || settings.position.y !== pet.position.y);
-    if (moved) settings.position = { ...pet.position };
-    if (moved || force) persistSettings(force);
+      && (position?.x !== pet.position.x || position.y !== pet.position.y);
+    if (moved) pendingPosition = { ...pet.position };
+    if (force || (moved && now >= retrySaveAt)) persistSettings(force);
   }
 
   function capturesPointer(x: number, y: number): boolean {
@@ -409,13 +437,32 @@ async function start(): Promise<void> {
   function openMenu(x: number, y: number): void {
     if (pet.state === "dive" || pet.state === "surface") return;
     pet.touch(performance.now());
-    menu.open(x, y, settings, pet.state === "sleep", focus.active, pet.seated);
+    menu.open(x, y, settings, {
+      sleeping: pet.state === "sleep", eating: pet.state === "eat", focusing: focus.active, seated: pet.seated,
+    });
   }
 
-  function applyTopmost(): void {
-    void platform.setAlwaysOnTop(settings.topmost).catch((error) => {
+  async function applyTopmost(requested: boolean, startup = false): Promise<void> {
+    if (!platform.isTauri || changingTopmost) return;
+    changingTopmost = true;
+    menu.syncTopmost(settings.topmost, changingTopmost);
+    let confirmed = settings.topmost;
+    try {
+      await platform.setAlwaysOnTop(requested);
+      confirmed = requested;
+    } catch (error) {
       console.warn("Nessie 无法设置窗口置顶", error);
-    });
+      if (startup) {
+        // 读取失败时沿用原生窗口配置中的启动值。
+        confirmed = await platform.getAlwaysOnTop().catch(() => true);
+      }
+    }
+    if (confirmed !== settings.topmost) {
+      settings.topmost = confirmed;
+      persistSettings();
+    }
+    changingTopmost = false;
+    menu.syncTopmost(settings.topmost, changingTopmost);
   }
 
   function onAction(action: Action): void {
@@ -455,6 +502,7 @@ async function start(): Promise<void> {
         break;
       case "sound":
         settings.sound = !settings.sound;
+        setSqueakEnabled(settings.sound);
         persistSettings();
         break;
       case "typing":
@@ -463,9 +511,7 @@ async function start(): Promise<void> {
         persistSettings();
         break;
       case "topmost":
-        settings.topmost = !settings.topmost;
-        persistSettings();
-        applyTopmost();
+        void applyTopmost(!settings.topmost);
         break;
       case "sleep":
         pet.sleep(now);
@@ -476,12 +522,17 @@ async function start(): Promise<void> {
         if (platform.isTauri) refreshKeyhookDebug(settings.keys); // DEBUG-REMOVE
         break;
       case "quit":
+        if (closed) break;
         remember(true);
         closed = true;
+        if (frameId !== undefined) {
+          cancelAnimationFrame(frameId);
+          frameId = undefined;
+        }
         void platform.close().catch((error) => {
           console.warn("Nessie could not close", error);
           closed = false;
-          requestAnimationFrame(frame);
+          queueFrame();
         });
         break;
     }

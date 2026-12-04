@@ -6,6 +6,13 @@ import { CollectionPanel } from "./collection";
 export type Action = "pet" | "roam" | "sound" | "sleep" | "about" | "quit"
   | "snack" | "dive" | "focus" | "collection" | "typing" | "topmost" | { scale: Scale };
 
+interface MenuState {
+  sleeping: boolean;
+  eating: boolean;
+  focusing: boolean;
+  seated: boolean;
+}
+
 export class Menu {
   private readonly buttons: HTMLButtonElement[];
   readonly collection: CollectionPanel;
@@ -63,7 +70,7 @@ export class Menu {
     return !this.element.hidden || !this.about.hidden || this.collection.visible;
   }
 
-  open(x: number, y: number, settings: Settings, sleeping: boolean, focusing: boolean, seated: boolean): void {
+  open(x: number, y: number, settings: Settings, { sleeping, eating, focusing, seated }: MenuState): void {
     this.close();
     this.element.hidden = false;
     this.syncToggle("roam", settings.roaming);
@@ -71,9 +78,9 @@ export class Menu {
     this.syncToggle("typing", settings.typing);
     this.syncToggle("topmost", settings.topmost);
     this.syncFocus(focusing, sleeping);
-    this.button("sleep").disabled = sleeping;
+    this.button("sleep").disabled = sleeping || eating;
     this.button("dive").disabled = !seated;
-    this.button("pet").disabled = sleeping;
+    this.button("pet").disabled = sleeping || eating;
     this.button("snack").disabled = sleeping;
     for (const button of this.buttons) {
       if (button.dataset.scale) button.setAttribute("aria-checked", String(Number(button.dataset.scale) === settings.scale));
@@ -88,6 +95,11 @@ export class Menu {
     const button = this.button("focus");
     button.textContent = focusing ? "结束专注" : "开始专注 25 分钟";
     button.disabled = sleeping && !focusing;
+  }
+
+  syncTopmost(enabled: boolean, pending: boolean): void {
+    this.syncToggle("topmost", enabled);
+    this.button("topmost").disabled = pending;
   }
 
   showAbout(affection: number, keys: number): void {

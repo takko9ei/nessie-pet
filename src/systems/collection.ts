@@ -22,7 +22,7 @@ export function drawItem(random = Math.random): Item {
 export function collectItem(collection: Collection, item: Item, date: Date): { duplicate: boolean; affection: number } {
   const entry = collection[item.id];
   if (entry) {
-    entry.count++;
+    entry.count = Math.min(Number.MAX_SAFE_INTEGER, entry.count + 1);
     return { duplicate: true, affection: 3 };
   }
   collection[item.id] = { count: 1, firstFound: date.toISOString() };

@@ -5,6 +5,8 @@ import page from "../../index.html?raw";
 import { loadSettings } from "../systems/storage";
 import { Menu, type Action } from "./menu";
 
+const idle = { sleeping: false, eating: false, focusing: false, seated: true };
+
 function setup(isTauri: boolean) {
   const markup = new DOMParser().parseFromString(page, "text/html");
   document.body.replaceChildren(markup.querySelector("#stage")!);
@@ -19,7 +21,7 @@ function setup(isTauri: boolean) {
     onAction,
   );
   const settings = { ...loadSettings(), typing: false, topmost: true };
-  menu.open(50, 150, settings, false, false, true);
+  menu.open(50, 150, settings, idle);
   const typing = contextMenu.querySelector<HTMLButtonElement>('[data-action="typing"]')!;
   const topmost = contextMenu.querySelector<HTMLButtonElement>('[data-action="topmost"]')!;
   return { menu, settings, typing, topmost, contextMenu, onAction };
@@ -41,7 +43,7 @@ describe("右键菜单", () => {
 
     typing.click();
     expect(onAction).toHaveBeenLastCalledWith("typing");
-    menu.open(50, 150, { ...settings, typing: true, topmost: false }, false, false, true);
+    menu.open(50, 150, { ...settings, typing: true, topmost: false }, idle);
     expect(typing.getAttribute("aria-checked")).toBe("true");
     expect(topmost.getAttribute("aria-checked")).toBe("false");
     topmost.click();
@@ -57,5 +59,27 @@ describe("右键菜单", () => {
     expect(document.activeElement).toBe(contextMenu.querySelector('[data-scale="0.7"]'));
     topmost.click();
     expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it("进食时禁用摸头和休息，键盘导航会跳过这两项", () => {
+    const { menu, settings, contextMenu, onAction } = setup(true);
+    const pet = contextMenu.querySelector<HTMLButtonElement>('[data-action="pet"]')!;
+    const sleep = contextMenu.querySelector<HTMLButtonElement>('[data-action="sleep"]')!;
+    const about = contextMenu.querySelector<HTMLButtonElement>('[data-action="about"]')!;
+    menu.open(50, 150, settings, { ...idle, eating: true, seated: false });
+    expect(pet.disabled).toBe(true);
+    expect(sleep.disabled).toBe(true);
+    expect(document.activeElement).toBe(contextMenu.querySelector('[data-action="snack"]'));
+    about.focus();
+    contextMenu.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp" }));
+    expect(document.activeElement).toBe(contextMenu.querySelector('[data-scale="1.8"]'));
+    pet.click();
+    sleep.click();
+    expect(onAction).not.toHaveBeenCalled();
+    expect(menu.visible).toBe(true);
+
+    menu.open(50, 150, settings, idle);
+    expect(pet.disabled).toBe(false);
+    expect(sleep.disabled).toBe(false);
   });
 });
