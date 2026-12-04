@@ -1,25 +1,34 @@
 import { clamp, type MovementBounds, type Point } from "./geometry";
 
-export type PetState = "idle" | "walk" | "dragged" | "falling" | "dizzy" | "petted" | "sleep";
-type Event = "walk" | "stop" | "grab" | "release" | "land" | "crash" | "recover" | "pet" | "rest" | "wake";
+export type PetState = "idle" | "walk" | "dragged" | "falling" | "dizzy" | "petted" | "sleep" | "dive" | "surface" | "focus" | "eat";
+type Event = "walk" | "stop" | "grab" | "release" | "land" | "crash" | "recover" | "pet" | "rest" | "wake" | "dive" | "surface" | "focus" | "eat";
 export type PetEffect =
-  | { type: "idle" | "pet" | "wake" | "fall" | "dizzy" | "sleep" }
+  | { type: "idle" | "pet" | "wake" | "fall" | "dizzy" | "sleep" | "night-sleep" | "dive-return" }
   | { type: "impact"; strength: number };
 
+const seatedActions = { dive: "dive", eat: "eat", focus: "focus" } as const;
+
 const transitions: Record<PetState, Partial<Record<Event, PetState>>> = {
-  idle: { walk: "walk", grab: "dragged", pet: "petted", rest: "sleep" },
-  walk: { stop: "idle", grab: "dragged", pet: "petted", rest: "sleep" },
+  idle: { ...seatedActions, walk: "walk", grab: "dragged", pet: "petted", rest: "sleep" },
+  walk: { ...seatedActions, stop: "idle", grab: "dragged", pet: "petted", rest: "sleep" },
   dragged: { release: "falling" },
   falling: { grab: "dragged", land: "idle", crash: "dizzy" },
   dizzy: { grab: "dragged", pet: "petted", rest: "sleep", recover: "idle" },
   petted: { grab: "dragged", pet: "petted", rest: "sleep", recover: "idle" },
   sleep: { wake: "idle" },
+  dive: { surface: "surface" },
+  surface: { recover: "idle" },
+  focus: { ...seatedActions, stop: "idle", grab: "dragged", pet: "petted", rest: "sleep" },
+  eat: { recover: "idle" },
 };
 
 export const GRAVITY = 2600;
 export const SLEEP_AFTER = 180_000;
 export const DIZZY_FOR = 1_200;
 export const PET_INTERVAL = 300;
+export const EAT_FOR = 1_600;
+export const SINK_FOR = 440;
+export const SURFACE_FOR = 480;
 const HARD_DROP = 100;
 const WALK_SPEED = 48;
 
@@ -28,6 +37,8 @@ export class Pet {
   readonly position: Point;
   facing: 1 | -1 = 1;
   looking = false;
+  stretchStarted = -Infinity;
+  stateStarted: number;
   tilt = 0;
   private velocity: Point = { x: 0, y: 0 };
   private peakY: number;
@@ -35,6 +46,8 @@ export class Pet {
   private lastPet = -Infinity;
   private nextDecision: number;
   private stateUntil = 0;
+  private focusing = false;
+  private bedtime: number | null = null;
   private restAfterLanding = false;
   private effects: PetEffect[] = [];
 
@@ -48,22 +61,27 @@ export class Pet {
       x: clamp(position.x, bounds.left, bounds.right),
       y: clamp(position.y, bounds.top, bounds.ground),
     };
+    this.stateStarted = now;
     this.peakY = this.position.y;
     this.lastInteraction = now;
     this.nextDecision = this.idleUntil(now);
     if (this.position.y < bounds.ground) this.state = "falling";
   }
 
-  update(now: number, seconds: number, roaming: boolean): void {
+  update(now: number, seconds: number, roaming: boolean, close = false): void {
     if (this.state === "falling") {
       this.fall(now, seconds);
       return;
     }
-    if (now - this.lastInteraction >= SLEEP_AFTER && this.sleep(now)) return;
+    if (this.bedtime !== null && this.seated) {
+      if (now >= this.bedtime) this.transition("rest", now);
+      return;
+    }
+    if (!this.focusing && now - this.lastInteraction >= SLEEP_AFTER && this.sleep(now)) return;
 
     switch (this.state) {
       case "idle":
-        if (now >= this.nextDecision) this.decide(now, roaming);
+        if (now >= this.nextDecision) this.decide(now, roaming, close);
         break;
       case "walk": {
         if (!roaming || now >= this.stateUntil) {
@@ -77,6 +95,19 @@ export class Pet {
         }
         break;
       }
+      case "dive":
+        if (now >= this.stateUntil) {
+          this.position.x = this.bounds.left + this.random() * (this.bounds.right - this.bounds.left);
+          this.transition("surface", now, SURFACE_FOR);
+        }
+        break;
+      case "surface":
+        if (now >= this.stateUntil) {
+          this.transition("recover", now);
+          this.effects.push({ type: "dive-return" });
+        }
+        break;
+      case "eat":
       case "dizzy":
       case "petted":
         if (now >= this.stateUntil) this.transition("recover", now);
@@ -111,6 +142,42 @@ export class Pet {
     }
     if (!this.transition("rest", now)) return false;
     this.effects.push({ type: "sleep" });
+    return true;
+  }
+
+  scheduleNightSleep(now: number): boolean {
+    if (!this.seated || this.bedtime !== null) return false;
+    if (this.state === "walk") this.transition("stop", now);
+    this.bedtime = now + 1_500;
+    this.effects.push({ type: "night-sleep" });
+    return true;
+  }
+
+  get seated(): boolean {
+    return this.state === "idle" || this.state === "walk" || this.state === "focus";
+  }
+
+  setFocus(active: boolean, now: number): void {
+    this.focusing = active;
+    this.touch(now);
+    if (active && this.seated) this.transition("focus", now);
+    if (!active && this.state === "focus") this.transition("stop", now);
+  }
+
+  dive(now: number): boolean {
+    if (!this.seated) return false;
+    return this.transition("dive", now, SINK_FOR + 2_500 + this.random() * 2_500);
+  }
+
+  submersion(now: number): number {
+    if (this.state === "dive") return Math.min(1, (now - this.stateStarted) / SINK_FOR);
+    if (this.state === "surface") return Math.max(0, 1 - (now - this.stateStarted) / SURFACE_FOR);
+    return 0;
+  }
+
+  eat(now: number): boolean {
+    if (!this.transition("eat", now, EAT_FOR)) return false;
+    this.touch(now);
     return true;
   }
 
@@ -150,7 +217,7 @@ export class Pet {
     return effects;
   }
 
-  private decide(now: number, roaming: boolean): void {
+  private decide(now: number, roaming: boolean, close: boolean): void {
     const choice = this.random();
     this.nextDecision = this.idleUntil(now);
     this.looking = choice >= 0.38 && choice < 0.63;
@@ -161,6 +228,10 @@ export class Pet {
       this.transition("walk", now, 2_500 + this.random() * 3_500);
     } else if (choice >= 0.63 && choice < 0.83) {
       this.effects.push({ type: "idle" });
+    } else if (choice >= 0.98) {
+      this.dive(now);
+    } else if (choice >= 0.83 && close) {
+      this.stretchStarted = now;
     }
   }
 
@@ -190,12 +261,16 @@ export class Pet {
   }
 
   private transition(event: Event, now: number, duration = 0): boolean {
-    const next = transitions[this.state][event];
-    if (!next) return false;
+    const target = transitions[this.state][event];
+    if (!target) return false;
+    const next = target === "idle" && this.focusing ? "focus" : target;
     this.state = next;
+    this.stateStarted = now;
     this.stateUntil = now + duration;
     this.looking = false;
     if (next !== "falling") this.tilt = 0;
+    if (next !== "idle") this.stretchStarted = -Infinity;
+    if (next === "sleep") this.bedtime = null;
     if (next === "idle") this.nextDecision = this.idleUntil(now);
     return true;
   }

@@ -9,7 +9,7 @@
   <body>
     <header class="intro">
       <h1>Nessie</h1>
-      <p>按住头部轻晃 · 拖动身体松手 · 右键打开菜单</p>
+      <p>双击潜水 · 拖入文件投喂 · 右键打开菜单</p>
     </header>
     <main id="stage" aria-label="Nessie 演示舞台">
       <div id="pet-window">
@@ -18,6 +18,10 @@
           <div id="bubble" role="status" aria-live="polite"></div>
           <div id="context-menu" role="menu" aria-label="Nessie 菜单" data-pet-ui hidden>
             <button type="button" role="menuitem" data-action="pet">摸摸头</button>
+            <button type="button" role="menuitem" data-action="snack">投喂零食</button>
+            <button type="button" role="menuitem" data-action="dive">潜水打捞</button>
+            <button type="button" role="menuitem" data-action="focus">开始专注 25 分钟</button>
+            <button type="button" role="menuitem" data-action="collection">收藏柜</button>
             <button type="button" role="menuitemcheckbox" data-action="roam" aria-checked="true">
               散步 <span id="roaming-status" aria-hidden="true"></span>
             </button>
@@ -28,15 +32,24 @@
               <button type="button" role="menuitemradio" data-scale="1.4" aria-label="大小 1.4 倍">1.4</button>
               <button type="button" role="menuitemradio" data-scale="1.8" aria-label="大小 1.8 倍">1.8</button>
             </div>
-            <button type="button" role="menuitem" data-action="sleep">睡觉</button>
+            <button type="button" role="menuitem" data-action="sleep">让她休息</button>
             <button type="button" role="menuitem" data-action="about">关于</button>
             <button type="button" role="menuitem" data-action="quit">退出</button>
           </div>
           <section id="about" role="dialog" aria-labelledby="about-title" data-pet-ui hidden>
-            <h2 id="about-title">Nessie <small>v0.1.0</small></h2>
+            <h2 id="about-title">Nessie <small>v0.2.0</small></h2>
             <p>一只住在桌面上的绿色小水怪。</p>
-            <p>好感度 <strong id="affection">0</strong></p>
+            <p>好感度 <strong id="affection">初识 · 0</strong></p>
             <button type="button" id="close-about">关闭</button>
+          </section>
+          <section id="collection" role="dialog" aria-labelledby="collection-title" data-pet-ui hidden>
+            <div class="collection-header">
+              <h2 id="collection-title">收藏柜</h2>
+              <button type="button" id="close-collection">关闭</button>
+            </div>
+            <p id="collection-progress"></p>
+            <div id="collection-grid"></div>
+            <p id="collection-details" aria-live="polite"></p>
           </section>
         </div>
       </div>

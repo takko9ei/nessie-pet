@@ -1,4 +1,5 @@
 import type { Point } from "../pet/geometry";
+import { parseCollection, type Collection } from "./collection";
 
 export const SCALES = [0.7, 1, 1.4, 1.8] as const;
 export type Scale = (typeof SCALES)[number];
@@ -8,12 +9,16 @@ export interface Settings {
   roaming: boolean;
   affection: number;
   position: Point | null;
+  collection: Collection;
+  lastLaunch: string | null;
 }
 
 const KEY = "nessie-pet:v1:settings";
 
 export function loadSettings(): Settings {
-  const defaults: Settings = { scale: 1, roaming: true, affection: 0, position: null };
+  const defaults: Settings = {
+    scale: 1, roaming: true, affection: 0, position: null, collection: {}, lastLaunch: null,
+  };
   try {
     const saved: Partial<Settings> | null = JSON.parse(localStorage.getItem(KEY) ?? "null");
     if (saved) {
@@ -22,6 +27,8 @@ export function loadSettings(): Settings {
       if (typeof saved.affection === "number" && Number.isSafeInteger(saved.affection) && saved.affection >= 0) {
         defaults.affection = saved.affection;
       }
+      defaults.collection = parseCollection(saved.collection);
+      if (typeof saved.lastLaunch === "string") defaults.lastLaunch = saved.lastLaunch;
       if (saved.position && Number.isFinite(saved.position.x) && Number.isFinite(saved.position.y)) {
         defaults.position = saved.position;
       }

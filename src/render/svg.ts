@@ -77,6 +77,15 @@ export const nessieSvg = `
       <use id="zipper-glint" href="#star-shape" transform="translate(220 202) scale(.61)" fill="#fff8c8" opacity="0"/>
     </g>
 
+    <g id="food" visibility="hidden" aria-hidden="true">
+      <path d="M214 156l25 -7 14 9 8 29 -35 10z" fill="#f7e6b8" stroke="#94794f" stroke-width="2"/>
+      <path d="M239 149l3 13 11 -4M227 169l17 -4m-15 11l17 -4" fill="none" stroke="#ba9d69" stroke-width="2"
+            stroke-linecap="round"/>
+      <path d="M204 191Q201 181 217 173Q233 170 234 179Q235 189 222 195Q210 201 204 191Z
+               M249 177Q256 169 266 176Q274 182 266 192Q257 201 250 196Q244 191 249 177Z"
+            fill="url(#skin)" stroke="#4e7848" stroke-width="2.6"/>
+    </g>
+
     <g id="foot-l">
       <path data-pet-hit="" d="M100 279C102 267 118 263 133 265C148 266 160 274 160 284C161 294 150 298 133 298C115 298 97 294 100 279Z"
             fill="url(#skin)" stroke="#4e7848" stroke-width="2.7"/>
@@ -101,6 +110,9 @@ export const nessieSvg = `
     <g id="dreams" opacity="0" fill="#f9f1d4" stroke="#41674f" stroke-width="1"
        paint-order="stroke" font-family="system-ui, sans-serif" font-weight="700">
       <text font-size="14">z</text><text font-size="17">z</text><text font-size="22">Z</text>
+    </g>
+    <g id="crumbs" opacity="0" fill="#e9ca88" stroke="#ac8243" stroke-width="1">
+      <circle r="3"/><circle r="2"/><circle r="2.6"/><circle r="1.9"/><circle r="2.4"/><circle r="2.8"/>
     </g>
     <g id="hearts" fill="#ea9b99" stroke="#b46665" stroke-width="1"/>
   </g>

@@ -30,3 +30,16 @@ describe("Dialogue", () => {
     expect(dialogue.pick("pet")).toBe(first);
   });
 });
+
+it("unlocks two additional lines per category for close friends", () => {
+  const basic = new Dialogue(() => 0.999);
+  const close = new Dialogue(() => 0.999);
+  for (const category of Object.keys(lines) as LineCategory[]) {
+    expect(lines[category]).toContain(basic.pick(category));
+    const first = close.pick(category, true);
+    const second = close.pick(category, true);
+    expect(lines[category]).not.toContain(first);
+    expect(lines[category]).not.toContain(second);
+    expect(second).not.toBe(first);
+  }
+});

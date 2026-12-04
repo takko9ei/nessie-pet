@@ -3,6 +3,8 @@ import { currentMonitor, cursorPosition, getCurrentWindow, primaryMonitor } from
 import { BASE_HEIGHT, BASE_WIDTH, type Point, type WorkArea } from "../pet/geometry";
 import type { Platform } from "./types";
 
+type DropMetadata = [x: number, y: number, files: [name: string, size: number, extension: string][]];
+
 export async function tauriPlatform(
   petWindow: HTMLElement,
   capturesPointer: (x: number, y: number) => boolean,
@@ -94,6 +96,11 @@ export async function tauriPlatform(
     }
   }
 
+  function overPet(x: number, y: number): boolean {
+    const target = document.elementFromPoint(x / scaleFactor, y / scaleFactor);
+    return Boolean(target?.closest("[data-pet-hit]"));
+  }
+
   return {
     isTauri: true,
     canMove,
@@ -113,6 +120,18 @@ export async function tauriPlatform(
       await native.setSize(new LogicalSize(BASE_WIDTH * scale, BASE_HEIGHT * scale));
       petWindow.style.setProperty("--scale", String(scale));
       return scale;
+    },
+    onFileDrop(receive) {
+      void native.onDragDropEvent(({ payload }) => {
+        const over = (payload.type === "enter" || payload.type === "over")
+          && overPet(payload.position.x, payload.position.y);
+        petWindow.classList.toggle("file-over", over);
+      }).catch(console.warn);
+      // Native drop events carry paths only. The shell sends file name, size and extension
+      // from filesystem metadata. It never reads content, moves, deletes or uploads files.
+      void native.listen<DropMetadata>("nessie://file-food", ({ payload: [x, y, files] }) => {
+        if (overPet(x, y)) receive(files.map(([name, size, extension]) => ({ name, size, extension })));
+      }).catch(console.warn);
     },
     async close() {
       await native.close();

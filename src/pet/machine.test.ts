@@ -151,3 +151,20 @@ describe("Pet", () => {
     expect(pet.position).toEqual({ x: 200, y: 400 });
   });
 });
+
+it("speaks once before dozing off at night and ignores other actions until woken", () => {
+  const pet = makePet();
+  expect(pet.scheduleNightSleep(500)).toBe(true);
+  expect(pet.scheduleNightSleep(600)).toBe(false);
+  expect(pet.takeEffects()).toEqual([{ type: "night-sleep" }]);
+  pet.update(1_999, 0.016, true);
+  expect(pet.state).toBe("idle");
+  pet.update(2_000, 0.016, true);
+  expect(pet.state).toBe("sleep");
+  expect(pet.takeEffects()).toEqual([]);
+  expect(pet.pet(2_002)).toBe(false);
+  expect(pet.dive(2_004)).toBe(false);
+  expect(pet.eat(2_006)).toBe(false);
+  expect(pet.wake(2_010)).toBe(true);
+  expect(pet.takeEffects()).toEqual([{ type: "wake" }]);
+});

@@ -39,6 +39,10 @@ export class Gesture {
     return { pet, drag: drag ? { x: this.origin.x + dx, y: this.origin.y + dy } : null };
   }
 
+  isClick(end: Sample): boolean {
+    return this.maxDistance < 6 && Math.hypot(end.x - this.start.x, end.y - this.start.y) < 6;
+  }
+
   velocity(end: Sample): Point {
     if (end.x !== this.previous.x || end.y !== this.previous.y) this.record(end);
     if (end.time - this.previous.time > 100) return { x: 0, y: 0 };

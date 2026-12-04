@@ -1,4 +1,5 @@
 import type { Point, WorkArea } from "../pet/geometry";
+import type { FileFood } from "../systems/feeding";
 
 export interface Platform {
   readonly isTauri: boolean;
@@ -7,5 +8,6 @@ export interface Platform {
   getPosition(): Promise<Point | null>;
   setPosition(position: Point): void;
   setScale(scale: number): Promise<number>;
+  onFileDrop(receive: (files: FileFood[]) => void): void;
   close(): Promise<void>;
 }

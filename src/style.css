@@ -59,6 +59,7 @@ body {
 
 [data-mode="web"] #stage {
   inset-block-end: clamp(12px, 5vh, 42px);
+  overflow: hidden;
   box-shadow: 0 1px #b0d4b76b, 0 12px 24px -12px #102824;
 }
 
@@ -161,8 +162,8 @@ button {
   border: 0;
   border-radius: 7px;
   background: transparent;
-  padding: 5px 9px;
-  min-height: 28px;
+  padding: 3px 9px;
+  min-height: 24px;
   font-size: 14px;
 }
 
@@ -205,7 +206,7 @@ button {
 #about small { font: 12px system-ui, sans-serif; color: #527150; }
 #about p { margin: 10px 0; font-size: 14px; }
 
-#about button, #reopen {
+#about button, #reopen, .collection-header button {
   border-radius: 7px;
   border: 1px solid #a7b28e;
   padding: 5px 13px;
@@ -224,4 +225,64 @@ button {
   background: #faf4e4;
   color: #354236;
   border-radius: 8px;
+}
+
+#pet-window.submerged { visibility: hidden; }
+#pet-window.file-over #nessie-root { filter: drop-shadow(0 0 5px #f7e5a4); }
+
+#context-menu button:disabled { opacity: .5; cursor: default; background: transparent; }
+
+#collection {
+  inset: 9px;
+  padding: 9px 10px;
+}
+
+.collection-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.collection-header h2 { margin: 0; font-size: 17px; }
+.collection-header button { padding: 2px 8px; font-size: 12px; }
+
+#collection-progress {
+  margin: 3px 0 6px;
+  color: #486d42;
+  font-size: 12px;
+}
+
+#collection-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.collection-card {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-height: 49px;
+  padding: 3px 1px;
+  border: 1px solid #c9d2ae;
+  border-radius: 7px;
+  background: #e8eed9;
+  font-size: 10px;
+  text-align: center;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.collection-card[data-rarity="rare"] { background: #dceee8; border-color: #a9c7b8; }
+.collection-card[data-rarity="epic"] { background: #f6e7b4; border-color: #d4b765; }
+.collection-card:focus-visible { outline: 2px solid #486d42; outline-offset: -2px; }
+.collection-icon { font-size: 20px; }
+.collection-card.locked { color: #656d5b; border-color: #dfdfcd; background: #efeee2; }
+.collection-card.locked .collection-icon { filter: brightness(0); opacity: .35; }
+
+#collection-details {
+  margin: 7px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
 }
