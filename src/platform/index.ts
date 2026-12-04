@@ -8,9 +8,10 @@ export async function createPlatform(
   petWindow: HTMLElement,
   reopen: HTMLElement,
   capturesPointer: (x: number, y: number) => boolean,
+  overPet: (x: number, y: number) => boolean,
   geometryChanged: () => void,
 ): Promise<Platform> {
   if (!isTauri) return webPlatform(stage, petWindow, reopen);
   const { tauriPlatform } = await import("./tauri");
-  return tauriPlatform(petWindow, capturesPointer, geometryChanged);
+  return tauriPlatform(petWindow, capturesPointer, overPet, geometryChanged);
 }

@@ -14,7 +14,7 @@ export class Menu {
     private readonly element: HTMLElement,
     private readonly about: HTMLElement,
     collection: HTMLElement,
-    private readonly source: SVGSVGElement,
+    private readonly source: HTMLElement,
     onAction: (action: Action) => void,
   ) {
     this.collection = new CollectionPanel(collection, () => this.close(true));

@@ -1,18 +1,19 @@
 import { EAT_FOR, type Pet } from "../pet/machine";
 
+const head = { x: 65.5, y: 12.5 };
+const chest = { x: 60, y: 52 };
+const zipper = { x: 43.5, y: 46.5 };
+
 interface Heart {
   path: SVGPathElement;
   born: number;
-  x: number;
   offset: number;
 }
 
 export class Animator {
-  private readonly flight: SVGElement;
-  private readonly root: SVGElement;
-  private readonly neck: SVGElement;
-  private readonly eyes: SVGElement[];
-  private readonly feet: SVGElement[];
+  private readonly flight: HTMLElement;
+  private readonly body: HTMLElement;
+  private readonly headEffects: SVGElement;
   private readonly stars: SVGElement;
   private readonly dreams: SVGElement;
   private readonly hearts: SVGElement;
@@ -26,23 +27,26 @@ export class Animator {
   private starDuration = 900;
   private jumpAt = -Infinity;
   private nextBlink = performance.now() + this.blinkDelay();
+  private blinkUntil = 0;
   private squash = 0;
   private springSpeed = 0;
+  private facing = 1;
   private readonly particles: Heart[] = [];
 
-  constructor(svg: SVGSVGElement) {
-    const part = (id: string) => svg.querySelector<SVGElement>(`#${id}`)!;
-    this.flight = part("flight");
-    this.root = part("nessie-root");
-    this.neck = part("neck-head");
-    this.eyes = [part("eye-l"), part("eye-r")];
-    this.feet = [part("foot-l"), part("foot-r")];
+  constructor(private readonly stage: HTMLElement) {
+    const part = (id: string) => stage.querySelector<SVGElement>(`#${id}`)!;
+    this.flight = stage.querySelector<HTMLElement>("#flight")!;
+    this.body = stage.querySelector<HTMLElement>("#squash")!;
+    this.headEffects = part("head-fx");
     this.stars = part("stars");
     this.dreams = part("dreams");
     this.hearts = part("hearts");
     this.glint = part("zipper-glint");
     this.food = part("food");
     this.crumbs = part("crumbs");
+    this.food.style.left = `${chest.x}%`;
+    this.food.style.top = `${chest.y}%`;
+    this.placeEffects();
   }
 
   impact(strength: number): void {
@@ -54,7 +58,7 @@ export class Animator {
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
     path.setAttribute("d", "M0 7C-13 0 -9 -10 -3 -7Q-1 -6 0 -4Q1 -6 3 -7C9 -10 13 0 0 7Z");
     this.hearts.append(path);
-    this.particles.push({ path, born: now, x: this.headX(facing), offset: Math.random() * 38 - 19 });
+    this.particles.push({ path, born: now, offset: facing * (Math.random() * 38 - 19) });
   }
 
   flash(now: number): void {
@@ -78,11 +82,12 @@ export class Animator {
     const eating = pet.state === "eat";
     const focusing = pet.state === "focus";
     const chew = eating ? (now - pet.stateStarted) / EAT_FOR : 0;
-    const nod = eating ? 7 + Math.sin(chew * Math.PI * 10) * 4 : 0;
-    const jumpPhase = Math.min(1, (now - this.jumpAt) / 520);
-    const jump = pet.seated ? 38 * Math.sin(jumpPhase * Math.PI) : 0;
-    const breathing = Math.sin(now * (sleeping ? 0.002 : 0.0032));
+    const nod = eating ? 1.8 + Math.sin(chew * Math.PI * 10) * 1.8 : 0;
+    const jumpPhase = (now - this.jumpAt) / 520;
+    const jump = pet.seated && jumpPhase < 1 ? 38 * Math.sin(jumpPhase * Math.PI) : 0;
+    const breathing = Math.sin(now * (sleeping ? 0.002 : 0.0032)) * (sleeping ? 0.010 : 0.006);
     const steps = now * 0.019;
+    const bob = walking ? Math.sin(steps * 2) * 3 - 3 : 0;
 
     // Small integration steps keep the spring stable even at a low frame rate.
     for (let left = seconds; left > 0;) {
@@ -91,35 +96,36 @@ export class Animator {
       this.squash += this.springSpeed * dt;
       left -= dt;
     }
-    const rotation = walking ? Math.sin(steps) * 2.1 : 0;
-    const sx = 1 - 0.38 * this.squash + breathing * 0.009;
-    const sy = 1 + this.squash + breathing * (sleeping ? 0.019 : 0.012);
-    this.root.style.transform = `rotate(${rotation}deg) scale(${pet.facing * sx}, ${sy})`;
-    this.flight.style.transform = `translateY(${sink - jump}px) rotate(${pet.tilt}deg)`;
-    this.food.setAttribute("visibility", eating ? "visible" : "hidden");
-    this.food.setAttribute("opacity", String(chew < 0.8 ? 1 : (1 - chew) * 5));
 
-    const neckAngle = sleeping ? 10 + breathing * 1.4
-      : dizzy ? Math.sin(now * 0.022) * 8
-      : Math.sin(now * 0.0038) * (pet.looking ? 12 : focusing ? 1.1 : 3.6) + (walking ? 3 : 0) + nod;
+    if (pet.facing !== this.facing) {
+      this.facing = pet.facing;
+      this.stage.classList.toggle("facing-left", this.facing === -1);
+      this.placeEffects();
+    }
+    const rotation = walking ? Math.sin(steps) * 1.2
+      : dizzy ? Math.sin(now * 0.022) * 5
+      : sleeping ? 0
+      : Math.sin(now * 0.0038) * (pet.looking ? 4 : focusing ? 0.4 : 1.6);
     const stretch = pet.state === "idle" ? Math.max(0, 1 - (now - pet.stretchStarted) / 1_050) : 0;
-    this.neck.style.transform = `rotate(${neckAngle}deg) translateY(${nod * 2}px) scaleY(${1 + Math.sin(stretch * Math.PI) * 0.2})`;
-    this.feet.forEach((foot, i) => {
-      const wiggle = walking ? Math.max(0, Math.sin(steps + i * Math.PI)) * 7 : 0;
-      foot.style.transform = `rotate(${(i === 0 ? -1 : 1) * wiggle}deg)`;
-    });
+    const sx = 1 - 0.38 * this.squash - breathing * 0.5;
+    const sy = 1 + this.squash + breathing + Math.sin(stretch * Math.PI) * 0.025;
+    // Rotate at 96% height and scale about the bottom edge.
+    this.body.style.transform =
+      `translateY(${bob}px) translateY(-4%) rotate(${rotation + nod}deg) translateY(4%) scale(${sx}, ${sy})`;
+    this.flight.style.transform = `translateY(${sink - jump}px) rotate(${pet.tilt}deg)`;
+    this.food.toggleAttribute("hidden", !eating);
+    if (eating) this.food.style.opacity = String(Math.min(1, Math.max(0, (1 - chew) * 5)));
 
-    const blink = now - this.nextBlink;
-    if (blink > 160) this.nextBlink = now + this.blinkDelay();
+    if (now >= this.nextBlink) {
+      this.blinkUntil = now + 140;
+      this.nextBlink = now + this.blinkDelay();
+    }
     if (night && pet.state === "idle" && now >= this.nextDoze) {
       this.nextDoze = now + 1_800 + Math.random() * 1_200;
       if (Math.random() < 0.6) this.dozeUntil = now + 1_100;
     }
     const drowsy = night && pet.state === "idle" && now < this.dozeUntil;
-    const eyeScale = sleeping ? 0.1 : blink > 0 && blink < 160
-      ? 1 - 0.92 * Math.sin(Math.PI * blink / 160)
-      : drowsy ? 0.52 : 1;
-    this.eyes.forEach((eye) => { eye.style.transform = `scaleY(${eyeScale})`; });
+    this.stage.classList.toggle("eyes-shut", sleeping || drowsy || now < this.blinkUntil);
 
     const flashEvery = Math.max(3_600, 11_000 - affection * 140);
     const flash = (now % flashEvery) / 420;
@@ -127,30 +133,37 @@ export class Animator {
     const glint = forcedFlash < 1 ? Math.sin(forcedFlash * Math.PI)
       : flash < 1 ? Math.sin(flash * Math.PI) : 0;
     this.glint.setAttribute("opacity", String(glint));
-    this.drawEffects(now, pet.facing, dizzy, sleeping, eating ? chew : null, sink);
+    this.drawEffects(now, dizzy, sleeping, eating ? chew : null);
   }
 
-  private drawEffects(
-    now: number, facing: number, dizzy: boolean, sleeping: boolean, chew: number | null, sink: number,
-  ): void {
-    const x = this.headX(facing);
+  private placeEffects(): void {
+    // The effects layer flips back so the Zs stay readable.
+    for (const [element, anchor] of [
+      [this.headEffects, head], [this.crumbs, chest], [this.glint, zipper],
+    ] as const) {
+      const x = this.facing === 1 ? anchor.x : 100 - anchor.x;
+      element.style.transform = `translate(${x}%, ${anchor.y}%)`;
+    }
+  }
+
+  private drawEffects(now: number, dizzy: boolean, sleeping: boolean, chew: number | null): void {
     const burst = (now - this.starAt) / this.starDuration;
     this.stars.setAttribute("opacity", String(dizzy ? 1 : Math.max(0, 1 - burst)));
     if (dizzy || burst < 1) {
       Array.from(this.stars.children).forEach((star, i) => {
         const angle = now * 0.009 + i * Math.PI * 2 / 3;
-        const spread = dizzy ? 67 : 25 + burst * 55;
+        const spread = dizzy ? 50 : 18 + burst * 36;
         const size = (this.starDuration > 900 && !dizzy ? 1.25 : 0.85) + Math.sin(angle) * 0.15;
         star.setAttribute("transform",
-          `translate(${x + Math.cos(angle) * spread} ${42 + sink + Math.sin(angle) * 13}) rotate(${angle * 35}) scale(${size})`);
+          `translate(${Math.cos(angle) * spread} ${Math.sin(angle) * 17}) rotate(${angle * 35}) scale(${size})`);
       });
     }
     this.dreams.setAttribute("opacity", sleeping ? "1" : "0");
     if (sleeping) {
       Array.from(this.dreams.children).forEach((letter, i) => {
         const phase = (now / 2_500 + i / 3) % 1;
-        letter.setAttribute("x", String(x + facing * (33 + phase * 34)));
-        letter.setAttribute("y", String(66 - phase * 54));
+        letter.setAttribute("x", String(this.facing * (28 + phase * 26)));
+        letter.setAttribute("y", String(16 - phase * 41));
         letter.setAttribute("opacity", String(Math.sin(phase * Math.PI)));
       });
     }
@@ -160,11 +173,11 @@ export class Animator {
         const phase = (chew * 4 + i / 6) % 1;
         crumb.setAttribute("opacity", String(Math.sin(phase * Math.PI)));
         crumb.setAttribute("transform",
-          `translate(${170 + (i - 2.5) * 10 + facing * phase * (6 + i * 3)} ${216 + phase * 52})`);
+          `translate(${(i - 2.5) * 7 + this.facing * phase * (6 + i * 3)} ${phase * 52})`);
       });
     }
     for (let i = this.particles.length - 1; i >= 0; i--) {
-      const { path, born, x: origin, offset } = this.particles[i];
+      const { path, born, offset } = this.particles[i];
       const phase = (now - born) / 1_050;
       if (phase >= 1) {
         path.remove();
@@ -172,13 +185,9 @@ export class Animator {
       } else {
         path.setAttribute("opacity", String(1 - phase * phase));
         path.setAttribute("transform",
-          `translate(${origin + offset * phase} ${46 - phase * 40}) scale(${0.55 + phase * 0.56})`);
+          `translate(${offset * phase} ${-phase * 35}) scale(${0.55 + phase * 0.56})`);
       }
     }
-  }
-
-  private headX(facing: number): number {
-    return 170 + facing * 10;
   }
 
   private blinkDelay(): number {

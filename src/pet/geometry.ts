@@ -17,8 +17,8 @@ export interface MovementBounds {
   ground: number;
 }
 
-export const BASE_WIDTH = 340;
-export const BASE_HEIGHT = 300;
+export const BASE_WIDTH = 300;
+export const BASE_HEIGHT = 362;
 
 export function movementBounds(area: WorkArea, scale: number): MovementBounds {
   return {

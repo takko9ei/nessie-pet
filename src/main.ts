@@ -1,11 +1,12 @@
 import { rarityLabels, type Item } from "./data/items";
 import type { LineCategory } from "./data/lines";
-import { BASE_HEIGHT, movementBounds, type Point } from "./pet/geometry";
+import { BASE_HEIGHT, BASE_WIDTH, movementBounds, type Point } from "./pet/geometry";
 import { Gesture } from "./pet/gesture";
 import { Pet } from "./pet/machine";
 import { createPlatform, isTauri } from "./platform";
 import { Animator } from "./render/animator";
-import { nessieSvg } from "./render/svg";
+import { createHitTest } from "./render/hit-test";
+import { nessieSprite } from "./render/sprite";
 import { affectionLevel, CLOSE_AFFECTION } from "./systems/affection";
 import { collectItem, drawItem } from "./systems/collection";
 import { Dialogue } from "./systems/dialogue";
@@ -31,10 +32,12 @@ async function start(): Promise<void> {
   const content = document.querySelector<HTMLElement>("#pet-content")!;
   const reopen = document.querySelector<HTMLButtonElement>("#reopen")!;
   const sprite = document.querySelector<HTMLElement>("#sprite")!;
-  sprite.innerHTML = nessieSvg;
-  const svg = sprite.querySelector("svg")!;
+  petWindow.style.setProperty("--base-width", `${BASE_WIDTH}px`);
+  petWindow.style.setProperty("--base-height", `${BASE_HEIGHT}px`);
+  sprite.innerHTML = nessieSprite;
+  const hitTest = await createHitTest(sprite);
   const settings = loadSettings();
-  const animator = new Animator(svg);
+  const animator = new Animator(sprite);
   const dialogue = new Dialogue();
   const focus = new FocusTimer();
   const night = new NightRoutine();
@@ -50,7 +53,7 @@ async function start(): Promise<void> {
   let lastSaved = 0;
   let geometryChanged = () => {};
 
-  const platform = await createPlatform(stage, petWindow, reopen, capturesPointer, () => geometryChanged());
+  const platform = await createPlatform(stage, petWindow, reopen, capturesPointer, overPet, () => geometryChanged());
   let scale = await platform.setScale(settings.scale);
   let appliedScale = settings.scale;
   const initialBounds = boundsFor(scale);
@@ -63,7 +66,7 @@ async function start(): Promise<void> {
     document.querySelector("#context-menu")!,
     document.querySelector("#about")!,
     document.querySelector("#collection")!,
-    svg,
+    sprite,
     onAction,
   );
   geometryChanged = () => { void resize(); };
@@ -89,8 +92,8 @@ async function start(): Promise<void> {
   window.addEventListener("pagehide", remember);
   if (platform.isTauri) document.addEventListener("contextmenu", (event) => event.preventDefault());
 
-  svg.addEventListener("contextmenu", (event) => {
-    if (!(event.target as Element).closest("[data-pet-hit]") && event.target !== svg) return;
+  sprite.addEventListener("contextmenu", (event) => {
+    if (!overPet(event.clientX, event.clientY)) return;
     event.preventDefault();
     if (gesture || sizing) return;
     const rect = content.getBoundingClientRect();
@@ -98,10 +101,10 @@ async function start(): Promise<void> {
     openMenu((event.clientX - rect.left) / actual, (event.clientY - rect.top) / actual);
   });
 
-  svg.addEventListener("keydown", (event) => {
+  sprite.addEventListener("keydown", (event) => {
     if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
       event.preventDefault();
-      openMenu(169, 132);
+      openMenu(BASE_WIDTH * 0.5, BASE_HEIGHT * 0.44);
     }
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
@@ -110,25 +113,28 @@ async function start(): Promise<void> {
     }
   });
 
-  svg.addEventListener("dblclick", (event) => {
-    if (!sizing && document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-pet-hit]")) {
+  sprite.addEventListener("dblclick", (event) => {
+    if (!sizing && overPet(event.clientX, event.clientY)) {
       startDive(performance.now());
     }
   });
 
-  svg.addEventListener("pointerdown", (event) => {
+  sprite.addEventListener("pointerdown", (event) => {
     if (event.button !== 0 || gesture || sizing) return;
-    const target = (event.target as Element).closest("[data-pet-hit]");
-    if (!target || pet.state === "dive" || pet.state === "surface") return;
+    const hit = hitTest(event.clientX, event.clientY);
+    if (!hit || pet.state === "dive" || pet.state === "surface") return;
     event.preventDefault();
-    svg.focus({ preventScroll: true });
+    sprite.focus({ preventScroll: true });
     const now = performance.now();
     pet.touch(now);
-    gesture = new Gesture(event.pointerId, sample(event, now), { ...pet.position }, target.hasAttribute("data-head"));
-    svg.setPointerCapture(event.pointerId);
+    gesture = new Gesture(event.pointerId, sample(event, now), { ...pet.position }, hit === "head");
+    sprite.setPointerCapture(event.pointerId);
   });
-  svg.addEventListener("pointermove", (event) => {
-    if (gesture?.pointerId !== event.pointerId) return;
+  sprite.addEventListener("pointermove", (event) => {
+    if (gesture?.pointerId !== event.pointerId) {
+      sprite.dataset.hit = hitTest(event.clientX, event.clientY) ?? "";
+      return;
+    }
     const now = performance.now();
     pet.touch(now);
     const change = gesture.move(sample(event, now));
@@ -136,9 +142,10 @@ async function start(): Promise<void> {
     if (change.drag && gesture.dragging) pet.dragTo(change.drag);
     if (change.pet) pet.pet(now);
   });
-  svg.addEventListener("pointerup", (event) => finishGesture(event, true));
-  svg.addEventListener("pointercancel", (event) => finishGesture(event, false));
-  svg.addEventListener("lostpointercapture", (event) => finishGesture(event, false));
+  sprite.addEventListener("pointerleave", () => { delete sprite.dataset.hit; });
+  sprite.addEventListener("pointerup", (event) => finishGesture(event, true));
+  sprite.addEventListener("pointercancel", (event) => finishGesture(event, false));
+  sprite.addEventListener("lostpointercapture", (event) => finishGesture(event, false));
 
   function finishGesture(event: PointerEvent, launch: boolean): void {
     if (gesture?.pointerId !== event.pointerId) return;
@@ -301,7 +308,7 @@ async function start(): Promise<void> {
     }
     petWindow.classList.toggle("submerged", depth === 1);
     animator.draw(pet, now, dt, settings.affection, nightTime, platform.canMove ? 0 : depth * BASE_HEIGHT);
-    svg.classList.toggle("dragging", pet.state === "dragged");
+    sprite.classList.toggle("dragging", pet.state === "dragged");
   }
 
   function remember(): void {
@@ -314,7 +321,11 @@ async function start(): Promise<void> {
   }
 
   function capturesPointer(x: number, y: number): boolean {
-    return Boolean(gesture || document.elementFromPoint(x, y)?.closest("[data-pet-hit], [data-pet-ui]"));
+    return Boolean(gesture || document.elementFromPoint(x, y)?.closest("[data-pet-ui]") || overPet(x, y));
+  }
+
+  function overPet(x: number, y: number): boolean {
+    return hitTest(x, y) !== null;
   }
 
   function boundsFor(actualScale: number) {

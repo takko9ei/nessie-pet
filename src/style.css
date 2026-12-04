@@ -69,55 +69,68 @@ body {
   --y: 0px;
   position: absolute;
   inset: 0 auto auto 0;
-  width: calc(340px * var(--scale));
-  height: calc(300px * var(--scale));
+  width: calc(var(--base-width) * var(--scale));
+  height: calc(var(--base-height) * var(--scale));
   transform: translate3d(var(--x), var(--y), 0);
   pointer-events: none;
 }
 
 #pet-content {
-  width: 340px;
-  height: 300px;
+  width: var(--base-width);
+  height: var(--base-height);
   position: relative;
   transform: scale(var(--scale));
   transform-origin: top left;
 }
 
-#sprite, #nessie {
-  width: 100%;
-  height: 100%;
-  touch-action: none;
-  pointer-events: none;
+#sprite, #flip, #squash, #squash img, #fx {
+  position: absolute;
+  inset: 0;
 }
 
-#nessie:focus-visible {
+#sprite {
+  touch-action: none;
+}
+
+#sprite:focus-visible {
   outline: 2px dashed #a1c985;
   outline-offset: -6px;
 }
 
-[data-pet-hit] {
-  pointer-events: visiblePainted;
-  cursor: grab;
+#sprite[data-hit="body"] { cursor: grab; }
+#sprite[data-hit="head"] { cursor: pointer; }
+#sprite.dragging { cursor: grabbing; }
+
+#flight {
+  position: absolute;
+  inset: auto 0 0;
+  aspect-ratio: 829 / 1000;
+  transform-origin: 50% 55%;
 }
 
-[data-head] { cursor: pointer; }
-.dragging [data-pet-hit] { cursor: grabbing; }
+#squash { transform-origin: 50% 100%; pointer-events: auto; }
+#sprite.facing-left :is(#flip, #fx) { transform: scaleX(-1); }
 
-#nessie-root { transform-origin: 170px 298px; }
-#flight { transform-origin: 170px 165px; }
-#neck-head { transform-origin: 170px 218px; }
-#eye-l { transform-origin: 136px 54px; }
-#eye-r { transform-origin: 204px 54px; }
-#foot-l { transform-origin: 100px 226px; }
-#foot-r { transform-origin: 240px 226px; }
+#squash img, #fx, #food { pointer-events: none; }
+#squash img, #fx { width: 100%; height: 100%; }
+#squash img { object-fit: contain; }
+#eyes-closed, #sprite.eyes-shut #eyes-open { visibility: hidden; }
+#sprite.eyes-shut #eyes-closed { visibility: inherit; }
+#fx { overflow: visible; }
+#fx > g { transform-box: view-box; }
+
+#food {
+  position: absolute;
+  width: 21%;
+  transform: translate(-50%, -50%);
+}
 
 #bubble {
   position: absolute;
   z-index: 1;
-  inset: 4px auto auto 50%;
-  transform: translateX(-50%);
+  inset: 4px auto auto 6px;
   min-width: 100px;
-  max-width: 306px;
+  max-width: 46%;
   width: max-content;
   padding: 7px 12px;
   background: #faf4e4;
@@ -132,6 +145,7 @@ body {
 }
 
 #bubble.visible { visibility: visible; }
+#sprite.facing-left ~ #bubble { inset-inline: auto 6px; }
 
 [data-pet-ui] {
   z-index: 2;
@@ -195,9 +209,10 @@ button {
 
 #about {
   top: 54px;
-  left: 41px;
+  left: 50%;
   width: 258px;
   padding: 16px 19px;
+  transform: translateX(-50%);
 }
 
 #about h2 {
@@ -230,7 +245,7 @@ button {
 }
 
 #pet-window.submerged { visibility: hidden; }
-#pet-window.file-over #nessie-root { filter: drop-shadow(0 0 5px #f7e5a4); }
+#pet-window.file-over #squash img { filter: drop-shadow(0 0 5px #f7e5a4); }
 
 #context-menu button:disabled { opacity: .5; cursor: default; background: transparent; }
 
