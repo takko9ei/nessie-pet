@@ -28,6 +28,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - name: 启动冒烟检查（构建产物必须能真正启动）
+        run: |
+          npm i --no-save puppeteer-core@23
+          node scripts/smoke.mjs dist
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
