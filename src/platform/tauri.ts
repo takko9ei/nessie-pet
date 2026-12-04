@@ -1,6 +1,6 @@
 import { LogicalSize, PhysicalPosition } from "@tauri-apps/api/dpi";
 import { currentMonitor, cursorPosition, getCurrentWindow, primaryMonitor } from "@tauri-apps/api/window";
-import { DESKTOP_WINDOW_SIZE, type Point, type WorkArea } from "../pet/geometry";
+import { WINDOW_SIZE, type Point, type WorkArea } from "../pet/geometry";
 import type { Platform } from "./types";
 
 type DropMetadata = [x: number, y: number, files: [name: string, size: number, extension: string][]];
@@ -49,7 +49,7 @@ export async function tauriPlatform(
   async function probePositioning(): Promise<boolean> {
     // GTK can accept a move request on Wayland without ever moving the window.
     const original = physicalPosition;
-    const right = Math.round((workArea.right - DESKTOP_WINDOW_SIZE.width) * scaleFactor);
+    const right = Math.round((workArea.right - WINDOW_SIZE.width) * scaleFactor);
     const x = original.x + 32 <= right ? original.x + 32 : original.x - 32;
     try {
       await native.setPosition(new PhysicalPosition(x, original.y));
@@ -114,7 +114,7 @@ export async function tauriPlatform(
     },
     async setScale(scale) {
       await moving;
-      await native.setSize(new LogicalSize(DESKTOP_WINDOW_SIZE.width * scale, DESKTOP_WINDOW_SIZE.height * scale));
+      await native.setSize(new LogicalSize(WINDOW_SIZE.width * scale, WINDOW_SIZE.height * scale));
       petWindow.style.setProperty("--scale", String(scale));
       return scale;
     },

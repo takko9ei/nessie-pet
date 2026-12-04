@@ -1,4 +1,4 @@
-import { BASE_WIDTH, clamp, DESKTOP_WINDOW_SIZE, type Point } from "../pet/geometry";
+import { BASE_WIDTH, clamp, WINDOW_SIZE, type Point } from "../pet/geometry";
 
 interface Pose {
   rotation: number;
@@ -16,7 +16,7 @@ const HEIGHT = BASE_WIDTH * 1000 / 829;
 const HEIGHT_BELOW_FLIGHT_ORIGIN = HEIGHT * 0.45;
 const BODY_ROTATION_OFFSET = HEIGHT * 0.04;
 
-export function fitDesktopPose(pose: Pose): Point & { scale: number } {
+export function fitPose(pose: Pose): Point & { scale: number } {
   const rotation = pose.rotation * RADIANS;
   const tilt = pose.tilt * RADIANS;
   const halfWidth = BASE_WIDTH * pose.scaleX / 2;
@@ -34,7 +34,7 @@ export function fitDesktopPose(pose: Pose): Point & { scale: number } {
   const extentX = cos * halfWidth + sin * halfHeight;
   const extentY = sin * halfWidth + cos * halfHeight;
 
-  const { width, height } = DESKTOP_WINDOW_SIZE;
+  const { width, height } = WINDOW_SIZE;
   const scale = Math.min(1, width / (2 * extentX), height / (2 * extentY));
   const x = centerX * scale;
   const y = centerY * scale;

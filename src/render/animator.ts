@@ -1,5 +1,5 @@
 import { EAT_FOR, type Pet } from "../pet/machine";
-import { fitDesktopPose } from "./pose";
+import { fitPose } from "./pose";
 
 const head = { x: 65.5, y: 12.5 };
 const mouth = { x: 87, y: 20 };
@@ -34,7 +34,7 @@ export class Animator {
   private facing = 1;
   private readonly particles: Heart[] = [];
 
-  constructor(private readonly stage: HTMLElement, private readonly desktop: boolean) {
+  constructor(private readonly stage: HTMLElement) {
     const part = (id: string) => stage.querySelector<SVGElement>(`#${id}`)!;
     this.flight = stage.querySelector<HTMLElement>("#flight")!;
     this.body = stage.querySelector<HTMLElement>("#squash")!;
@@ -115,8 +115,8 @@ export class Animator {
       `translateY(${bob}px) translateY(-4%) rotate(${rotation + nod}deg) translateY(4%) scale(${sx}, ${sy})`;
     const travelY = sink - jump;
     const flight = `translateY(${travelY}px) rotate(${pet.tilt}deg)`;
-    if (this.desktop && !sink) {
-      const { x, y, scale } = fitDesktopPose({
+    if (!sink) {
+      const { x, y, scale } = fitPose({
         rotation: rotation + nod, tilt: pet.tilt, facing: this.facing, scaleX: sx, scaleY: sy, bob, travelY,
       });
       this.flight.style.transform = `translate(${x}px, ${y}px) scale(${scale}) ${flight}`;

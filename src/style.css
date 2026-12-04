@@ -95,14 +95,11 @@ body {
 }
 
 #sprite {
-  touch-action: none;
-}
-
-[data-mode="tauri"] #sprite {
   inset: auto 0 0;
   width: var(--base-width);
   height: var(--base-height);
   margin-inline: auto;
+  touch-action: none;
 }
 
 #sprite[data-hit="body"] { cursor: grab; }

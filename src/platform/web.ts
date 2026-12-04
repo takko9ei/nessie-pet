@@ -1,4 +1,4 @@
-import { SPRITE_SIZE, type Point } from "../pet/geometry";
+import { WINDOW_SIZE, type Point } from "../pet/geometry";
 import { fileFood } from "../systems/feeding";
 import type { Platform } from "./types";
 
@@ -8,7 +8,10 @@ export function webPlatform(stage: HTMLElement, petWindow: HTMLElement, reopen: 
   return {
     isTauri: false,
     canMove: true,
-    getWorkArea: () => ({ left: 0, top: 0, right: stage.clientWidth, bottom: stage.clientHeight }),
+    getWorkArea() {
+      const { width, height } = stage.getBoundingClientRect();
+      return { left: 0, top: 0, right: width, bottom: height };
+    },
     getPosition: async () => position,
     setPosition(next) {
       position = { ...next };
@@ -16,7 +19,8 @@ export function webPlatform(stage: HTMLElement, petWindow: HTMLElement, reopen: 
       petWindow.style.setProperty("--y", `${next.y}px`);
     },
     async setScale(scale) {
-      const actual = Math.min(scale, stage.clientWidth / SPRITE_SIZE.width, stage.clientHeight / SPRITE_SIZE.height);
+      const { width, height } = stage.getBoundingClientRect();
+      const actual = Math.min(scale, width / WINDOW_SIZE.width, height / WINDOW_SIZE.height);
       petWindow.style.setProperty("--scale", String(actual));
       return actual;
     },

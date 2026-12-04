@@ -17,10 +17,9 @@ export interface MovementBounds {
   ground: number;
 }
 
-export const BASE_WIDTH = 300;
-export const BASE_HEIGHT = 362;
-export const SPRITE_SIZE = { width: BASE_WIDTH, height: BASE_HEIGHT };
-export const DESKTOP_WINDOW_SIZE = { width: 400, height: 470 };
+export const BASE_WIDTH = 240;
+export const BASE_HEIGHT = 290;
+export const WINDOW_SIZE = { width: 344, height: 398 };
 
 export function movementBounds(area: WorkArea, scale: number, size: { width: number; height: number }): MovementBounds {
   return {

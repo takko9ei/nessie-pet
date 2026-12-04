@@ -1,7 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import working from "./assets/working.webp";
 import type { Item } from "./data/items";
-import { BASE_HEIGHT, BASE_WIDTH, DESKTOP_WINDOW_SIZE, movementBounds, SPRITE_SIZE, type Point } from "./pet/geometry";
+import { BASE_HEIGHT, BASE_WIDTH, movementBounds, WINDOW_SIZE, type Point } from "./pet/geometry";
 import { Gesture } from "./pet/gesture";
 import { Pet } from "./pet/machine";
 import { createPlatform, isTauri } from "./platform";
@@ -36,11 +36,10 @@ async function start(): Promise<void> {
   const content = document.querySelector<HTMLElement>("#pet-content")!;
   const reopen = document.querySelector<HTMLButtonElement>("#reopen")!;
   const sprite = document.querySelector<HTMLElement>("#sprite")!;
-  const windowSize = isTauri ? DESKTOP_WINDOW_SIZE : SPRITE_SIZE;
   petWindow.style.setProperty("--base-width", `${BASE_WIDTH}px`);
   petWindow.style.setProperty("--base-height", `${BASE_HEIGHT}px`);
-  petWindow.style.setProperty("--window-width", `${windowSize.width}px`);
-  petWindow.style.setProperty("--window-height", `${windowSize.height}px`);
+  petWindow.style.setProperty("--window-width", `${WINDOW_SIZE.width}px`);
+  petWindow.style.setProperty("--window-height", `${WINDOW_SIZE.height}px`);
   stage.addEventListener("mousedown", (event) => event.preventDefault());
   const workingImage = new Image();
   workingImage.src = working;
@@ -49,7 +48,7 @@ async function start(): Promise<void> {
   const hitTest = await createHitTest(sprite);
   const settings = loadSettings();
   const typing = new TypingTracker(settings.typing);
-  const animator = new Animator(sprite, isTauri);
+  const animator = new Animator(sprite);
   const focus = new FocusTimer();
   const night = new NightRoutine();
   const loot = new LootPop(document.querySelector("#loot")!, settings.collection);
@@ -365,7 +364,7 @@ async function start(): Promise<void> {
   }
 
   function boundsFor(actualScale: number) {
-    const bounds = movementBounds(platform.getWorkArea(), actualScale, windowSize);
+    const bounds = movementBounds(platform.getWorkArea(), actualScale, WINDOW_SIZE);
     if (platform.canMove) return bounds;
     return { left: bounds.left, right: bounds.left, top: bounds.ground, ground: bounds.ground };
   }

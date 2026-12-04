@@ -15,8 +15,8 @@
       {
         "label": "main",
         "title": "Nessie",
-        "width": 400,
-        "height": 470,
+        "width": 344,
+        "height": 398,
         "transparent": true,
         "decorations": false,
         "alwaysOnTop": true,
