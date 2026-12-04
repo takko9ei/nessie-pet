@@ -65,9 +65,9 @@ export class Animator {
     this.flashAt = now;
   }
 
-  sparkle(now: number, epic = false): void {
+  sparkle(now: number, extended = false): void {
     this.starAt = now;
-    this.starDuration = epic ? 1_700 : 900;
+    this.starDuration = extended ? 1_700 : 900;
   }
 
   celebrate(now: number): void {

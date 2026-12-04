@@ -8,14 +8,14 @@ export interface CollectionEntry {
 export type Collection = Partial<Record<ItemId, CollectionEntry>>;
 
 const pools: Record<Rarity, readonly Item[]> = {
-  common: items.filter((item) => item.rarity === "common"),
-  rare: items.filter((item) => item.rarity === "rare"),
-  epic: items.filter((item) => item.rarity === "epic"),
+  charm: items.filter((item) => item.rarity === "charm"),
+  heirloom: items.filter((item) => item.rarity === "heirloom"),
+  mythic: items.filter((item) => item.rarity === "mythic"),
 };
 
 export function drawItem(random = Math.random): Item {
   const chance = random();
-  const pool = pools[chance < 0.7 ? "common" : chance < 0.95 ? "rare" : "epic"];
+  const pool = pools[chance < 0.6 ? "charm" : chance < 0.95 ? "heirloom" : "mythic"];
   return pool[Math.floor(random() * pool.length)];
 }
 

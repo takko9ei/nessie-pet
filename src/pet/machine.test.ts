@@ -40,14 +40,14 @@ describe("Pet", () => {
     expect(pet.state).toBe("idle");
   });
 
-  it("can look around or speak instead of starting a walk", () => {
+  it("can look around or stay still instead of starting a walk", () => {
     const lookout = makePet(0.48);
     lookout.update(6_000, 0.016, true);
     expect(lookout.looking).toBe(true);
-    const talker = makePet(0.75);
-    talker.update(7_000, 0.016, true);
-    expect(talker.takeEffects()).toEqual([{ type: "idle" }]);
-    expect(talker.state).toBe("idle");
+    const resting = makePet(0.75);
+    resting.update(7_000, 0.016, true);
+    expect(resting.takeEffects()).toEqual([]);
+    expect(resting.state).toBe("idle");
   });
 
   it("clamps a drag to the work area and applies gravity on release", () => {
@@ -76,7 +76,7 @@ describe("Pet", () => {
     expect(pet.position.y).toBe(bounds.ground);
   });
 
-  it("returns to idle after a small fall and speaks a landing line", () => {
+  it("returns to idle after a small fall and emits only an impact", () => {
     const pet = makePet();
     pet.grab(10);
     pet.dragTo({ x: 300, y: 360 });
@@ -86,7 +86,6 @@ describe("Pet", () => {
     expect(pet.position.y).toBe(400);
     expect(pet.takeEffects()).toEqual([
       { type: "impact", strength: expect.any(Number) },
-      { type: "fall" },
     ]);
   });
 
@@ -97,7 +96,7 @@ describe("Pet", () => {
     pet.release({ x: 0, y: 0 }, 30);
     const landed = untilLanded(pet, 30);
     expect(pet.state).toBe("dizzy");
-    expect(pet.takeEffects().at(-1)).toEqual({ type: "dizzy" });
+    expect(pet.takeEffects()).toEqual([{ type: "impact", strength: expect.any(Number) }]);
     pet.update(landed + DIZZY_FOR - 1, 0.016, true);
     expect(pet.state).toBe("dizzy");
     pet.update(landed + DIZZY_FOR, 0.016, true);
@@ -110,7 +109,7 @@ describe("Pet", () => {
     expect(pet.state).toBe("idle");
     pet.update(SLEEP_AFTER, 0.016, false);
     expect(pet.state).toBe("sleep");
-    expect(pet.takeEffects()).toEqual([{ type: "sleep" }]);
+    expect(pet.takeEffects()).toEqual([]);
     expect(pet.wake(SLEEP_AFTER + 20)).toBe(true);
     expect(pet.state).toBe("idle");
     expect(pet.takeEffects()).toEqual([{ type: "wake" }]);
@@ -124,7 +123,7 @@ describe("Pet", () => {
     expect(pet.sleep(35)).toBe(false);
     untilLanded(pet, 30);
     expect(pet.state).toBe("sleep");
-    expect(pet.takeEffects().at(-1)).toEqual({ type: "sleep" });
+    expect(pet.takeEffects()).toEqual([{ type: "impact", strength: expect.any(Number) }]);
   });
 
   it("emits at most one pet effect every 300ms", () => {
@@ -152,11 +151,11 @@ describe("Pet", () => {
   });
 });
 
-it("speaks once before dozing off at night and ignores other actions until woken", () => {
+it("dozes off quietly at night and ignores other actions until woken", () => {
   const pet = makePet();
   expect(pet.scheduleNightSleep(500)).toBe(true);
   expect(pet.scheduleNightSleep(600)).toBe(false);
-  expect(pet.takeEffects()).toEqual([{ type: "night-sleep" }]);
+  expect(pet.takeEffects()).toEqual([]);
   pet.update(1_999, 0.016, true);
   expect(pet.state).toBe("idle");
   pet.update(2_000, 0.016, true);

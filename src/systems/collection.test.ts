@@ -4,14 +4,27 @@ import { Pet, SINK_FOR, SURFACE_FOR } from "../pet/machine";
 import { collectItem, drawItem, parseCollection, type Collection } from "./collection";
 
 describe("dive and collection", () => {
-  it("draws with 70/25/5 weights before choosing uniformly within a rarity", () => {
-    const totals = { common: 0, rare: 0, epic: 0 };
+  it("includes the 16 Apex items", () => {
+    expect(items.map(({ id }) => id)).toEqual([
+      "nessy", "long-john-nessy", "samurai-nessy", "emperor-nessy-xiv",
+      "sushi-nessie", "mozambique-here", "hopes-dusk", "ravens-bite",
+      "shock-sticks", "boxing-gloves", "butterfly-knife", "death-hammer",
+      "dead-mans-curve", "problem-solver", "suzaku", "buster-sword-r5",
+    ]);
+  });
+
+  it("draws with 60/35/5 weights before choosing uniformly within a rarity", () => {
+    const totals = { charm: 0, heirloom: 0, mythic: 0 };
     for (let index = 0; index < 100; index++) {
       const sample = [index / 100, 0];
       totals[drawItem(() => sample.shift()!).rarity]++;
     }
-    expect(totals).toEqual({ common: 70, rare: 25, epic: 5 });
-    for (const [rarity, chance] of [["common", 0.1], ["rare", 0.7], ["epic", 0.95]] as const) {
+    expect(totals).toEqual({ charm: 60, heirloom: 35, mythic: 5 });
+    expect(drawItem(() => 0.6 - Number.EPSILON).rarity).toBe("charm");
+    expect(drawItem(() => 0.6).rarity).toBe("heirloom");
+    expect(drawItem(() => 0.95 - Number.EPSILON).rarity).toBe("heirloom");
+    expect(drawItem(() => 0.95).rarity).toBe("mythic");
+    for (const [rarity, chance] of [["charm", 0.1], ["heirloom", 0.6], ["mythic", 0.95]] as const) {
       const pool = items.filter((item) => item.rarity === rarity);
       const drawn = pool.map((_, i) => {
         const sample = [chance, (i + 0.5) / pool.length];
@@ -19,6 +32,12 @@ describe("dive and collection", () => {
       });
       expect(drawn).toEqual(pool);
     }
+  });
+
+  it("discards retired IDs and keeps valid Apex entries", () => {
+    const entry = { count: 2, firstFound: "2026-12-04T08:00:00.000Z" };
+    const saved = { marble: entry, nessy: entry };
+    expect(parseCollection(saved)).toEqual({ nessy: entry });
   });
 
   it("adds repeat finds to the count, keeps the first date and awards three affection", () => {

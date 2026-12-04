@@ -1,5 +1,4 @@
-import { rarityLabels, type Item } from "./data/items";
-import type { LineCategory } from "./data/lines";
+import type { Item } from "./data/items";
 import { BASE_HEIGHT, BASE_WIDTH, movementBounds, type Point } from "./pet/geometry";
 import { Gesture } from "./pet/gesture";
 import { Pet } from "./pet/machine";
@@ -9,19 +8,19 @@ import { createHitTest } from "./render/hit-test";
 import { nessieSprite } from "./render/sprite";
 import { affectionLevel, CLOSE_AFFECTION } from "./systems/affection";
 import { collectItem, drawItem } from "./systems/collection";
-import { Dialogue } from "./systems/dialogue";
-import { feedingResult, type FileFood } from "./systems/feeding";
+import { fileAffection, type FileFood } from "./systems/feeding";
 import { FocusTimer } from "./systems/focus";
 import { dailyLaunch, dayPeriod, NightRoutine } from "./systems/routine";
+import { playSqueak, type SqueakKind } from "./systems/squeak";
 import { loadSettings, saveSettings } from "./systems/storage";
-import { Bubble } from "./ui/bubble";
+import { LootPop } from "./ui/loot";
 import { Menu, type Action } from "./ui/menu";
 import "./style.css";
 
 interface Treasure {
   item: Item;
   duplicate: boolean;
-  levelUp: string | undefined;
+  levelUp: boolean;
 }
 
 document.documentElement.dataset.mode = isTauri ? "tauri" : "web";
@@ -38,13 +37,13 @@ async function start(): Promise<void> {
   const hitTest = await createHitTest(sprite);
   const settings = loadSettings();
   const animator = new Animator(sprite);
-  const dialogue = new Dialogue();
   const focus = new FocusTimer();
   const night = new NightRoutine();
-  const bubble = new Bubble(document.querySelector("#bubble")!);
+  const loot = new LootPop(document.querySelector("#loot")!, settings.collection);
   const meals: (FileFood | null)[] = [];
   let focusGift: Treasure | undefined;
   let nextMealAt = 0;
+  let lastPress = -Infinity;
   let gesture: Gesture | undefined;
   let closed = false;
   let sizing = false;
@@ -76,16 +75,15 @@ async function start(): Promise<void> {
     settings.lastLaunch = launch.day;
     saveSettings(settings);
   }
-  if (launch.greet) {
-    const line = pick("morning");
-    bubble.show(line.startsWith("早") ? line : `早安！${line}`);
-  }
+  if (launch.greet) animator.sparkle(previousTime);
   requestAnimationFrame(frame);
 
   platform.onFileDrop((files) => {
     if (closed || !files.length) return;
-    recordInteraction(performance.now());
+    const now = performance.now();
+    recordInteraction(now);
     for (const file of files) meals.push(file);
+    if (!menu.visible && !sizing && !gesture && !focusGift) startMeal(now);
   });
   reopen.addEventListener("click", () => location.reload());
   window.addEventListener("resize", () => { if (!platform.isTauri) void resize(); });
@@ -106,16 +104,16 @@ async function start(): Promise<void> {
       event.preventDefault();
       openMenu(BASE_WIDTH * 0.5, BASE_HEIGHT * 0.44);
     }
-    if (event.key === "Enter" || event.key === " ") {
+    if ((event.key === "Enter" || event.key === " ") && !sizing && !gesture) {
       event.preventDefault();
-      const now = performance.now();
-      if (!clickPet(now)) onAction("pet");
+      if (pet.state === "sleep" || focus.active) clickPet(performance.now());
+      else onAction("pet");
     }
   });
 
   sprite.addEventListener("dblclick", (event) => {
     if (!sizing && overPet(event.clientX, event.clientY)) {
-      startDive(performance.now());
+      pet.dive(performance.now());
     }
   });
 
@@ -140,7 +138,7 @@ async function start(): Promise<void> {
     const change = gesture.move(sample(event, now));
     if (change.drag && !gesture.dragging) gesture.dragging = pet.grab(now);
     if (change.drag && gesture.dragging) pet.dragTo(change.drag);
-    if (change.pet) pet.pet(now);
+    if (change.pet && pet.pet(now)) applyPetEffects(now, new Date());
   });
   sprite.addEventListener("pointerleave", () => { delete sprite.dataset.hit; });
   sprite.addEventListener("pointerup", (event) => finishGesture(event, true));
@@ -153,26 +151,25 @@ async function start(): Promise<void> {
     const end = sample(event, now);
     if (gesture.dragging) {
       pet.release(launch ? gesture.velocity(end) : { x: 0, y: 0 }, now);
-    } else if (launch && gesture.isClick(end) && clickPet(now)) {
-      gesture = undefined;
-      return;
+      if (launch) recordInteraction(now);
+    } else if (launch && gesture.isClick(end)) {
+      clickPet(now);
+    } else if (launch) {
+      recordInteraction(now);
     }
-    if (launch) recordInteraction(now);
     gesture = undefined;
   }
 
-  function clickPet(now: number): boolean {
+  function clickPet(now: number): void {
+    if (pet.state === "dive" || pet.state === "surface") return;
     if (pet.wake(now)) {
       night.reset();
-      return true;
-    }
-    if (focus.active) {
+      applyPetEffects(now, new Date());
+    } else {
       recordInteraction(now);
-      const seconds = Math.ceil(focus.remaining(Date.now()) / 1000);
-      bubble.show(`专注还剩 ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`);
-      return true;
+      lastPress = now;
+      squeak("press");
     }
-    return false;
   }
 
   function recordInteraction(now: number): void {
@@ -180,8 +177,8 @@ async function start(): Promise<void> {
     if (pet.state !== "sleep") night.interact(now, new Date());
   }
 
-  function startDive(now: number): void {
-    if (pet.dive(now)) bubble.clear();
+  function squeak(kind: SqueakKind): void {
+    if (settings.sound) void playSqueak(kind);
   }
 
   function frame(now: number): void {
@@ -191,8 +188,7 @@ async function start(): Promise<void> {
     const date = new Date();
     const period = dayPeriod(date);
     const available = !menu.visible && !sizing && !gesture;
-    const focusEvent = focus.update(date.getTime(), available && pet.state === "focus");
-    if (focusEvent === "done") {
+    if (focus.update(date.getTime()) === "done") {
       pet.setFocus(false, now);
       focusGift = findTreasure(date);
       menu.syncFocus(false, pet.state === "sleep");
@@ -202,21 +198,15 @@ async function start(): Promise<void> {
       const roaming = settings.roaming && platform.canMove;
       pet.update(now, dt, roaming, settings.affection >= CLOSE_AFFECTION);
     }
-    speakEffects(now, date);
+    applyPetEffects(now, date);
     if (available && pet.seated) {
       if (focusGift) {
-        showTreasure(focusGift, now, true);
-        focusGift = undefined;
-      } else if (meals.length && now >= nextMealAt && pet.eat(now)) {
-        const file = meals.shift();
-        const result = file ? feedingResult(file) : { category: "snack", affection: 1 } as const;
-        const levelUp = gainAffection(result.affection);
-        showWithLevel(pick(result.category), levelUp, now);
-      } else if (night.ready(now, date) && pet.scheduleNightSleep(now)) {
+        if (!loot.visible) {
+          showTreasure(focusGift, now, true);
+          focusGift = undefined;
+        }
+      } else if (!startMeal(now) && night.ready(now, date) && pet.scheduleNightSleep(now)) {
         night.reset();
-        speakEffects(now, date);
-      } else if (focusEvent === "encourage") {
-        bubble.show(pick("focus-encourage"));
       }
     }
 
@@ -225,26 +215,26 @@ async function start(): Promise<void> {
     requestAnimationFrame(frame);
   }
 
-  function pick(category: LineCategory): string {
-    return dialogue.pick(category, settings.affection >= CLOSE_AFFECTION);
+  function startMeal(now: number): boolean {
+    if (!meals.length || now < nextMealAt || !pet.eat(now)) return false;
+    const file = meals.shift();
+    if (gainAffection(file ? fileAffection(file) : 1)) animateLevelUp(now);
+    squeak("happy");
+    return true;
   }
 
-  function gainAffection(points: number): string | undefined {
+  function gainAffection(points: number): boolean {
     const before = affectionLevel(settings.affection);
     settings.affection += points;
     saveSettings(settings);
     if (menu.collection.visible) menu.collection.refresh(settings);
     menu.refreshAbout(settings.affection);
-    const after = affectionLevel(settings.affection);
-    return after === before ? undefined : after.name;
+    return affectionLevel(settings.affection) !== before;
   }
 
-  function showWithLevel(line: string, levelUp: string | undefined, now: number): void {
-    if (levelUp) {
-      animator.flash(now);
-      for (let i = 0; i < 8; i++) animator.heart(now - i * 28, pet.facing);
-    }
-    bubble.show(levelUp ? `${line} 好感度升级，${levelUp}！` : line);
+  function animateLevelUp(now: number): void {
+    animator.flash(now);
+    for (let i = 0; i < 8; i++) animator.heart(now - i * 28, pet.facing);
   }
 
   function findTreasure(date: Date): Treasure {
@@ -255,16 +245,17 @@ async function start(): Promise<void> {
 
   function showTreasure(treasure: Treasure, now: number, focusDone = false): void {
     const { item, duplicate, levelUp } = treasure;
-    if (item.rarity !== "common") animator.sparkle(now, item.rarity === "epic");
-    if (item.rarity === "epic") animator.flash(now);
+    if (item.rarity !== "charm") animator.sparkle(now, item.rarity === "mythic");
+    if (levelUp) animateLevelUp(now);
+    else if (item.rarity === "mythic") animator.flash(now);
     if (focusDone) animator.celebrate(now);
-    const source = focusDone ? "focus-done" : duplicate ? "dive-duplicate" : "dive-return";
-    const repeat = focusDone && duplicate ? ` ${pick("dive-duplicate")}` : "";
-    showWithLevel(`${item.icon} ${item.name} · ${rarityLabels[item.rarity]}　${pick(source)}${repeat}`, levelUp, now);
+    loot.show(item, duplicate);
+    if (!focusDone) squeak("pop");
+    if (focusDone || levelUp) squeak("happy");
     nextMealAt = now + 1_200;
   }
 
-  function speakEffects(now: number, date: Date): void {
+  function applyPetEffects(now: number, date: Date): void {
     for (const effect of pet.takeEffects()) {
       switch (effect.type) {
         case "impact":
@@ -272,23 +263,22 @@ async function start(): Promise<void> {
           break;
         case "pet": {
           animator.heart(now, pet.facing);
-          const levelUp = gainAffection(1);
-          showWithLevel(pick("pet"), levelUp, now);
+          if (now - lastPress >= 180) {
+            lastPress = now;
+            squeak("press");
+          }
+          if (gainAffection(1)) {
+            animateLevelUp(now);
+            squeak("happy");
+          }
           break;
         }
         case "dive-return":
           showTreasure(findTreasure(date), now);
           break;
-        case "idle": {
-          const period = dayPeriod(date);
-          bubble.show(pick(period === "night" || Math.random() < 0.8 ? period : "idle"));
-          break;
-        }
         case "wake":
-          bubble.show(pick(`wake-${dayPeriod(date)}`));
+          squeak("sleepy");
           break;
-        default:
-          bubble.show(pick(effect.type));
       }
     }
   }
@@ -361,7 +351,6 @@ async function start(): Promise<void> {
   function openMenu(x: number, y: number): void {
     if (pet.state === "dive" || pet.state === "surface") return;
     pet.touch(performance.now());
-    bubble.clear();
     menu.open(x, y, settings, pet.state === "sleep", focus.active, pet.seated);
   }
 
@@ -376,13 +365,14 @@ async function start(): Promise<void> {
     }
     switch (action) {
       case "pet":
-        pet.pet(now);
+        if (pet.pet(now)) applyPetEffects(now, new Date());
         break;
       case "snack":
         meals.push(null);
+        if (!sizing && !gesture && !focusGift) startMeal(now);
         break;
       case "dive":
-        startDive(now);
+        pet.dive(now);
         break;
       case "focus":
         if (focus.active) {
@@ -390,7 +380,6 @@ async function start(): Promise<void> {
           pet.setFocus(false, now);
         } else if (pet.state !== "sleep" && focus.start(Date.now())) {
           pet.setFocus(true, now);
-          bubble.show(pick("focus-start"));
         }
         break;
       case "collection":
@@ -398,6 +387,10 @@ async function start(): Promise<void> {
         break;
       case "roam":
         settings.roaming = !settings.roaming;
+        saveSettings(settings);
+        break;
+      case "sound":
+        settings.sound = !settings.sound;
         saveSettings(settings);
         break;
       case "sleep":

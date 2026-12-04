@@ -5,21 +5,16 @@ import { FOCUS_DURATION, FocusTimer } from "./focus";
 const bounds = { left: 0, right: 700, top: 0, ground: 400 };
 
 describe("focus", () => {
-  it("takes 25 minutes, encourages every 5–8 minutes and completes once", () => {
-    const focus = new FocusTimer(() => 0.5);
+  it("takes 25 quiet minutes and completes once", () => {
+    const focus = new FocusTimer();
     expect(focus.start(1_000)).toBe(true);
     expect(focus.start(5_000)).toBe(false);
     expect(focus.remaining(5_000)).toBe(FOCUS_DURATION - 4_000);
-    const first = 1_000 + 6.5 * 60_000;
-    expect(focus.update(first - 1, true)).toBeUndefined();
-    expect(focus.update(first, false)).toBeUndefined();
-    expect(focus.update(first + 1, true)).toBe("encourage");
-    expect(focus.update(first + 2, true)).toBeUndefined();
-    expect(focus.update(first + 1 + 6.5 * 60_000, true)).toBe("encourage");
-    expect(focus.update(1_000 + FOCUS_DURATION - 1, false)).toBeUndefined();
-    expect(focus.update(1_000 + FOCUS_DURATION, false)).toBe("done");
+    expect(focus.update(1_000 + 8 * 60_000)).toBeUndefined();
+    expect(focus.update(1_000 + FOCUS_DURATION - 1)).toBeUndefined();
+    expect(focus.update(1_000 + FOCUS_DURATION)).toBe("done");
     expect(focus.active).toBe(false);
-    expect(focus.update(1_000 + FOCUS_DURATION + 1, true)).toBeUndefined();
+    expect(focus.update(1_000 + FOCUS_DURATION + 1)).toBeUndefined();
   });
 
   it("restores the focus pose after feeding and falling without restarting the timer", () => {
@@ -43,7 +38,7 @@ describe("focus", () => {
     expect(pet.state).toBe("focus");
     expect(focus.remaining(220_200)).toBe(FOCUS_DURATION - 220_200);
 
-    expect(focus.update(FOCUS_DURATION, true)).toBe("done");
+    expect(focus.update(FOCUS_DURATION)).toBe("done");
     pet.setFocus(false, FOCUS_DURATION);
     expect(pet.state).toBe("idle");
   });
@@ -59,6 +54,6 @@ describe("focus", () => {
     expect(pet.state).toBe("eat");
     pet.update(500 + EAT_FOR, 0.016, true);
     expect(pet.state).toBe("idle");
-    expect(focus.update(FOCUS_DURATION, true)).toBeUndefined();
+    expect(focus.update(FOCUS_DURATION)).toBeUndefined();
   });
 });

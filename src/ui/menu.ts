@@ -3,7 +3,7 @@ import { affectionLevel } from "../systems/affection";
 import { SCALES, type Scale, type Settings } from "../systems/storage";
 import { CollectionPanel } from "./collection";
 
-export type Action = "pet" | "roam" | "sleep" | "about" | "quit"
+export type Action = "pet" | "roam" | "sound" | "sleep" | "about" | "quit"
   | "snack" | "dive" | "focus" | "collection" | { scale: Scale };
 
 export class Menu {
@@ -65,7 +65,9 @@ export class Menu {
     this.close();
     this.element.hidden = false;
     this.element.querySelector("#roaming-status")!.textContent = settings.roaming ? "开" : "关";
-    this.element.querySelector('[data-action="roam"]')!.setAttribute("aria-checked", String(settings.roaming));
+    this.button("roam").setAttribute("aria-checked", String(settings.roaming));
+    this.element.querySelector("#sound-status")!.textContent = settings.sound ? "开" : "关";
+    this.button("sound").setAttribute("aria-checked", String(settings.sound));
     this.syncFocus(focusing, sleeping);
     this.button("sleep").disabled = sleeping;
     this.button("dive").disabled = !seated;

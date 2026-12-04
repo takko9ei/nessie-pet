@@ -15,7 +15,7 @@
       <div id="pet-window">
         <div id="pet-content">
           <div id="sprite" role="button" aria-label="Nessie，右键打开菜单" tabindex="0"></div>
-          <div id="bubble" role="status" aria-live="polite"></div>
+          <div id="loot" role="status" aria-live="polite"></div>
           <div id="context-menu" role="menu" aria-label="Nessie 菜单" data-pet-ui hidden>
             <button type="button" role="menuitem" data-action="pet">摸摸头</button>
             <button type="button" role="menuitem" data-action="snack">投喂零食</button>
@@ -24,6 +24,9 @@
             <button type="button" role="menuitem" data-action="collection">收藏柜</button>
             <button type="button" role="menuitemcheckbox" data-action="roam" aria-checked="true">
               散步 <span id="roaming-status" aria-hidden="true"></span>
+            </button>
+            <button type="button" role="menuitemcheckbox" data-action="sound" aria-checked="true">
+              声音 <span id="sound-status" aria-hidden="true"></span>
             </button>
             <div class="menu-sizes" role="group" aria-label="大小">
               <span aria-hidden="true">大小</span>
@@ -37,7 +40,7 @@
             <button type="button" role="menuitem" data-action="quit">退出</button>
           </div>
           <section id="about" role="dialog" aria-labelledby="about-title" data-pet-ui hidden>
-            <h2 id="about-title">Nessie <small>v0.2.0</small></h2>
+            <h2 id="about-title">Nessie <small>v0.5.0</small></h2>
             <p>一只住在桌面上的绿色小水怪。</p>
             <p>好感度 <strong id="affection">初识 · 0</strong></p>
             <button type="button" id="close-about">关闭</button>

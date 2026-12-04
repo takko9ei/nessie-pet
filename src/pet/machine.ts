@@ -3,7 +3,7 @@ import { clamp, type MovementBounds, type Point } from "./geometry";
 export type PetState = "idle" | "walk" | "dragged" | "falling" | "dizzy" | "petted" | "sleep" | "dive" | "surface" | "focus" | "eat";
 type Event = "walk" | "stop" | "grab" | "release" | "land" | "crash" | "recover" | "pet" | "rest" | "wake" | "dive" | "surface" | "focus" | "eat";
 export type PetEffect =
-  | { type: "idle" | "pet" | "wake" | "fall" | "dizzy" | "sleep" | "night-sleep" | "dive-return" }
+  | { type: "pet" | "wake" | "dive-return" }
   | { type: "impact"; strength: number };
 
 const seatedActions = { dive: "dive", eat: "eat", focus: "focus" } as const;
@@ -140,16 +140,13 @@ export class Pet {
       this.restAfterLanding = true;
       return false;
     }
-    if (!this.transition("rest", now)) return false;
-    this.effects.push({ type: "sleep" });
-    return true;
+    return this.transition("rest", now);
   }
 
   scheduleNightSleep(now: number): boolean {
     if (!this.seated || this.bedtime !== null) return false;
     if (this.state === "walk") this.transition("stop", now);
     this.bedtime = now + 1_500;
-    this.effects.push({ type: "night-sleep" });
     return true;
   }
 
@@ -226,8 +223,6 @@ export class Pet {
       if (this.position.x === this.bounds.left) this.facing = 1;
       if (this.position.x === this.bounds.right) this.facing = -1;
       this.transition("walk", now, 2_500 + this.random() * 3_500);
-    } else if (choice >= 0.63 && choice < 0.83) {
-      this.effects.push({ type: "idle" });
     } else if (choice >= 0.98) {
       this.dive(now);
     } else if (choice >= 0.83 && close) {
@@ -253,7 +248,6 @@ export class Pet {
     this.effects.push({ type: "impact", strength: clamp(this.velocity.y / 950, 0.2, 1) });
     this.velocity = { x: 0, y: 0 };
     this.transition(dizzy ? "crash" : "land", now, DIZZY_FOR);
-    this.effects.push({ type: dizzy ? "dizzy" : "fall" });
     if (this.restAfterLanding) {
       this.restAfterLanding = false;
       this.sleep(now);

@@ -1,3 +1,4 @@
+import { itemImages } from "../data/item-images";
 import { items, rarityLabels, type Item } from "../data/items";
 import { affectionLevel } from "../systems/affection";
 import type { CollectionEntry } from "../systems/collection";
@@ -41,19 +42,20 @@ export class CollectionPanel {
   private card(item: Item, entry: CollectionEntry | undefined): HTMLElement {
     const card = document.createElement(entry ? "button" : "div");
     card.className = "collection-card";
-    const icon = document.createElement("span");
-    icon.className = "collection-icon";
-    icon.setAttribute("aria-hidden", "true");
-    icon.textContent = item.icon;
+    const image = document.createElement("img");
+    image.className = "collection-image";
+    image.classList.toggle("silhouette", !entry);
+    image.src = itemImages[item.id];
+    image.alt = "";
     const caption = document.createElement("span");
     caption.textContent = entry ? `${item.name} ×${entry.count}` : "？？？";
-    card.append(icon, caption);
+    card.append(image, caption);
     if (entry && card instanceof HTMLButtonElement) {
       card.type = "button";
       card.dataset.rarity = item.rarity;
       card.addEventListener("click", () => {
         const date = new Date(entry.firstFound).toLocaleDateString("zh-CN");
-        this.details.textContent = `${rarityLabels[item.rarity]} · 首次获得 ${date}　${item.description}`;
+        this.details.textContent = `${rarityLabels[item.rarity]} · ${item.sub} · 首次获得 ${date}　${item.description}`;
       });
     } else {
       card.classList.add("locked");
