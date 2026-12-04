@@ -1,7 +1,7 @@
 import { EAT_FOR, type Pet } from "../pet/machine";
 
 const head = { x: 65.5, y: 12.5 };
-const chest = { x: 60, y: 52 };
+const mouth = { x: 87, y: 20 };
 const zipper = { x: 43.5, y: 46.5 };
 
 interface Heart {
@@ -44,8 +44,8 @@ export class Animator {
     this.glint = part("zipper-glint");
     this.food = part("food");
     this.crumbs = part("crumbs");
-    this.food.style.left = `${chest.x}%`;
-    this.food.style.top = `${chest.y}%`;
+    this.food.style.left = `${mouth.x}%`;
+    this.food.style.top = `${mouth.y}%`;
     this.placeEffects();
   }
 
@@ -139,7 +139,7 @@ export class Animator {
   private placeEffects(): void {
     // The effects layer flips back so the Zs stay readable.
     for (const [element, anchor] of [
-      [this.headEffects, head], [this.crumbs, chest], [this.glint, zipper],
+      [this.headEffects, head], [this.crumbs, mouth], [this.glint, zipper],
     ] as const) {
       const x = this.facing === 1 ? anchor.x : 100 - anchor.x;
       element.style.transform = `translate(${x}%, ${anchor.y}%)`;
