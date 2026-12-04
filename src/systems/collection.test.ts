@@ -6,7 +6,7 @@ import { collectItem, drawItem, parseCollection, type Collection } from "./colle
 describe("dive and collection", () => {
   it("includes the 16 Apex items", () => {
     expect(items.map(({ id }) => id)).toEqual([
-      "nessy", "long-john-nessy", "samurai-nessy", "emperor-nessy-xiv",
+      "nessy", "long-john-nessy", "patchwork-nessy", "emperor-nessy-xiv",
       "sushi-nessie", "mozambique-here", "hopes-dusk", "ravens-bite",
       "shock-sticks", "boxing-gloves", "butterfly-knife", "death-hammer",
       "dead-mans-curve", "problem-solver", "suzaku", "buster-sword-r5",

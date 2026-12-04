@@ -9,7 +9,7 @@ export type Rarity = keyof typeof rarityLabels;
 export const items = [
   { id: "nessy", name: "尼斯挂件", sub: "武器挂件", rarity: "charm", description: "湖里那只小水怪的迷你版，挂在枪上刚刚好。" },
   { id: "long-john-nessy", name: "海盗尼斯", sub: "武器挂件", rarity: "charm", description: "戴着骷髅船长帽的尼斯，提着一桶南瓜糖。" },
-  { id: "samurai-nessy", name: "武士尼斯", sub: "武器挂件", rarity: "charm", description: "穿着武士铠甲的尼斯，腰间别着一把小太刀。" },
+  { id: "patchwork-nessy", name: "补丁尼斯", sub: "武器挂件", rarity: "charm", description: "身上缝着补丁的尼斯，胸前是天蓝色布贴，背上还有一块格纹。" },
   { id: "emperor-nessy-xiv", name: "尼斯皇帝十四世", sub: "武器挂件", rarity: "charm", description: "通体金黄、头戴皇冠的尼斯，十四世。" },
   { id: "sushi-nessie", name: "寿司尼斯", sub: "武器挂件", rarity: "charm", description: "三文鱼寿司造型的尼斯，系着海苔带。" },
   { id: "mozambique-here", name: "莫桑比克在此", sub: "武器挂件", rarity: "charm", description: "迷你莫桑比克挂件。莫桑比克在此，没错。" },

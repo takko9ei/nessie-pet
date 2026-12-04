@@ -1,6 +1,6 @@
 import nessy from "../assets/items/nessy.png";
 import longJohnNessy from "../assets/items/long-john-nessy.png";
-import samuraiNessy from "../assets/items/samurai-nessy.png";
+import patchworkNessy from "../assets/items/patchwork-nessy.png";
 import emperorNessyXiv from "../assets/items/emperor-nessy-xiv.png";
 import sushiNessie from "../assets/items/sushi-nessie.png";
 import mozambiqueHere from "../assets/items/mozambique-here.png";
@@ -19,7 +19,7 @@ import type { ItemId } from "./items";
 export const itemImages: Record<ItemId, string> = {
   nessy,
   "long-john-nessy": longJohnNessy,
-  "samurai-nessy": samuraiNessy,
+  "patchwork-nessy": patchworkNessy,
   "emperor-nessy-xiv": emperorNessyXiv,
   "sushi-nessie": sushiNessie,
   "mozambique-here": mozambiqueHere,
