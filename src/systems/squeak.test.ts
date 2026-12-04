@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { squeakPlayback } from "./squeak";
 
 describe("捏捏玩具叫声编排（真实采样）", () => {
-  it.each(["press", "happy", "sleepy", "pop"] as const)("%s 的编排参数合法", (kind) => {
+  it.each(["press", "happy", "sleepy", "pop", "grab", "land"] as const)("%s 的编排参数合法", (kind) => {
     const voices = squeakPlayback(kind);
     expect(voices.length).toBeGreaterThan(0);
     for (const voice of voices) {
@@ -33,5 +33,19 @@ describe("捏捏玩具叫声编排（真实采样）", () => {
   it("弹出更快", () => {
     const [voice] = squeakPlayback("pop");
     expect(voice.rate).toBeGreaterThan(1);
+  });
+
+  it("被拿起是短促上扬的单声", () => {
+    const voices = squeakPlayback("grab");
+    expect(voices).toHaveLength(1);
+    expect(voices[0].rate).toBeGreaterThan(1);
+    expect(voices[0].gain).toBeLessThan(squeakPlayback("press")[0].gain);
+  });
+
+  it("落地是低沉的单声", () => {
+    const voices = squeakPlayback("land");
+    expect(voices).toHaveLength(1);
+    expect(voices[0].rate).toBeLessThan(1);
+    expect(voices[0].gain).toBeLessThan(squeakPlayback("press")[0].gain);
   });
 });

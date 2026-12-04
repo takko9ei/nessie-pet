@@ -163,7 +163,10 @@ async function start(): Promise<void> {
     const now = performance.now();
     pet.touch(now);
     const change = gesture.move(sample(event, now));
-    if (change.drag && !gesture.dragging) gesture.dragging = pet.grab(now);
+    if (change.drag && !gesture.dragging) {
+      gesture.dragging = pet.grab(now);
+      if (gesture.dragging) squeak("grab");
+    }
     if (change.drag && gesture.dragging) pet.dragTo(change.drag);
     if (change.pet && pet.pet(now)) applyPetEffects(now, new Date());
   });
@@ -298,6 +301,7 @@ async function start(): Promise<void> {
       switch (effect.type) {
         case "impact":
           animator.impact(effect.strength);
+          squeak("land");
           break;
         case "pet": {
           animator.heart(now, pet.facing);

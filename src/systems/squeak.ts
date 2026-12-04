@@ -3,7 +3,7 @@
 // 不再合成：采样本身就是对的声音，各 kind 只做变速/音量/连发编排。
 import squeakUrl from "../assets/squeak.mp3";
 
-export type SqueakKind = "press" | "happy" | "sleepy" | "pop";
+export type SqueakKind = "press" | "happy" | "sleepy" | "pop" | "grab" | "land";
 
 export interface SqueakVoice {
   offset: number; // 秒
@@ -25,6 +25,12 @@ export function squeakPlayback(kind: SqueakKind): SqueakVoice[] {
       return [{ offset: 0, rate: 0.7, gain: 0.45 }];
     case "pop":
       return [{ offset: 0, rate: 1.3, gain: 0.7 }];
+    case "grab":
+      // 被拿起来：短促上扬的一声。
+      return [{ offset: 0, rate: 1.22, gain: 0.75 }];
+    case "land":
+      // 落地：低沉闷啾，像捏捏玩具砸在软垫上。
+      return [{ offset: 0, rate: 0.72, gain: 0.6 }];
   }
 }
 
