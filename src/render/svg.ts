@@ -3,19 +3,19 @@ export const nessieSvg = `
      aria-label="Nessie，右键打开菜单" role="button" tabindex="0">
   <defs>
     <linearGradient id="plush" x1="0" y1="0" x2=".8" y2="1" gradientUnits="objectBoundingBox">
-      <stop stop-color="#b3da97"/>
-      <stop offset=".5" stop-color="#86bc72"/>
-      <stop offset="1" stop-color="#619954"/>
+      <stop stop-color="#bde086"/>
+      <stop offset=".5" stop-color="#93cc4e"/>
+      <stop offset="1" stop-color="#6fae35"/>
     </linearGradient>
-    <radialGradient id="skin" cx=".36" cy=".22" r=".85">
-      <stop stop-color="#b8dda0"/>
-      <stop offset=".53" stop-color="#91c67c"/>
-      <stop offset="1" stop-color="#71a860"/>
+    <radialGradient id="skin" cx=".4" cy=".18" r=".9">
+      <stop stop-color="#c6e898"/>
+      <stop offset=".55" stop-color="#9ed260"/>
+      <stop offset="1" stop-color="#7ab648"/>
     </radialGradient>
-    <linearGradient id="cream" x1="0" y1="0" x2="0" y2="1">
-      <stop stop-color="#fff8e8"/>
-      <stop offset=".65" stop-color="#f6efdd"/>
-      <stop offset="1" stop-color="#ded3ab"/>
+    <linearGradient id="cream" gradientUnits="userSpaceOnUse" x1="0" y1="30" x2="0" y2="294">
+      <stop stop-color="#fffaf0"/>
+      <stop offset=".65" stop-color="#f7f0de"/>
+      <stop offset="1" stop-color="#eadfc2"/>
     </linearGradient>
     <linearGradient id="gold" x1="0" y1="0" x2=".45" y2="1">
       <stop stop-color="#fff0a5"/>
@@ -27,76 +27,83 @@ export const nessieSvg = `
 
   <g id="flight">
   <g id="nessie-root">
-    <path data-pet-hit="" d="M60 253C54 226 71 197 97 184C120 171 146 170 170 175C207 172 244 184 263 211C281 236 273 270 250 282C221 297 114 298 83 283C71 277 63 266 60 253Z"
-          fill="url(#plush)" stroke="#4e7848" stroke-width="3"/>
-    <path d="M73 239C80 215 100 201 121 197M78 251L80 256M85 263L88 266"
-          fill="none" stroke="#d3e8b0" stroke-opacity=".59" stroke-width="3" stroke-linecap="round"/>
-    <path d="M89 267C109 283 132 286 155 286" fill="none" stroke="#5e9855"
-          stroke-width="1.5" stroke-dasharray="2 4" stroke-linecap="round"/>
+    <!-- Rear tail fin, peeking from behind the body (plush silhouette) -->
+    <path d="M108 250C80 254 54 268 38 288C62 294 90 286 106 270C112 262 114 254 108 250Z"
+          fill="#6fae35" stroke="#527a33" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M96 262C80 268 66 276 56 284" fill="none" stroke="#527a33" stroke-opacity=".45"
+          stroke-width="1.6" stroke-linecap="round"/>
 
+    <!-- Long neck + head: one upright silhouette, cream front, bead eyes -->
     <g id="neck-head">
-      <path data-pet-hit="" d="M157 226C180 207 193 165 181 134C168 124 161 110 164 91C168 68 186 52 209 50C234 47 253 65 262 89C276 87 289 96 289 111C289 129 269 142 249 140C253 167 249 204 235 225Q199 241 157 226Z"
-            fill="url(#skin)" stroke="#4e7848" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M193 143C205 150 222 150 238 142C241 169 233 197 220 216Q204 224 180 220C195 196 200 165 193 143Z"
-            fill="#d8dfad" opacity=".57"/>
-      <path d="M172 97C174 81 191 64 208 62" fill="none" stroke="#dcf0b9"
-            stroke-opacity=".68" stroke-width="3" stroke-linecap="round"/>
-      <ellipse cx="192" cy="118" rx="12" ry="6" fill="#db9d90" opacity=".56"/>
-      <ellipse cx="252" cy="115" rx="8" ry="4" fill="#db9d90" opacity=".53"/>
+      <path data-pet-hit="" d="M170 8C199 8 212 28 211 54C210 70 207 81 204 92C207 134 212 178 218 226L122 226C128 178 133 134 136 92C133 81 130 70 129 54C128 28 141 8 170 8Z"
+            fill="url(#skin)" stroke="#527a33" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M137 34C152 23 188 23 203 34" fill="none" stroke="#527a33" stroke-opacity=".45"
+            stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M170 32C188 32 197 46 196 64C195 79 194 92 195 106C197 144 198 190 197 240L143 240C142 190 143 144 145 106C146 92 145 79 144 64C143 46 152 32 170 32Z"
+            fill="url(#cream)"/>
+      <path d="M147 120C146 165 146 205 147 236M193 120C194 165 194 205 193 236"
+            fill="none" stroke="#c9bfa0" stroke-opacity=".55" stroke-width="1.3" stroke-dasharray="1.6 4.5" stroke-linecap="round"/>
       <g id="eye-l">
-        <ellipse cx="203" cy="98" rx="10.5" ry="13" fill="#263c29"/>
-        <circle cx="206.6" cy="93.5" r="3.7" fill="#fffbee"/>
-        <circle cx="200.5" cy="102" r="1.4" fill="#f5f6dc" opacity=".82"/>
+        <circle cx="136" cy="54" r="6.6" fill="#1d2416"/>
+        <circle cx="133.8" cy="51.6" r="1.9" fill="#ffffff" opacity=".92"/>
       </g>
       <g id="eye-r">
-        <ellipse cx="241" cy="94" rx="8.7" ry="11.5" fill="#263c29"/>
-        <circle cx="244" cy="90" r="3.1" fill="#fffbee"/>
-        <circle cx="239" cy="97.5" r="1.2" fill="#f5f6dc" opacity=".82"/>
+        <circle cx="204" cy="54" r="6.6" fill="#1d2416"/>
+        <circle cx="201.8" cy="51.6" r="1.9" fill="#ffffff" opacity=".92"/>
       </g>
-      <ellipse cx="268" cy="104" rx="2.3" ry="2.7" fill="#52754a" transform="rotate(-19 268 104)"/>
-      <ellipse cx="278" cy="104" rx="1.8" ry="2.2" fill="#52754a"/>
-      <path d="M231 119Q242 128 251 120" fill="none" stroke="#53754b" stroke-width="2.5" stroke-linecap="round"/>
-      <path data-pet-hit="" data-head="" d="M181 134C168 124 161 110 164 91C168 68 186 52 209 50C234 47 253 65 262 89C276 87 289 96 289 111C289 129 269 142 249 140Q210 158 181 134Z"
+      <path data-pet-hit="" data-head="" d="M129 54C128 28 141 8 170 8C199 8 212 28 211 54C210 70 207 81 204 92L136 92C133 81 130 70 129 54Z"
             fill="transparent"/>
     </g>
 
+    <!-- Body: low, wide plush base -->
+    <path data-pet-hit="" d="M170 192C122 192 86 222 81 254C77 279 97 294 130 294L210 294C243 294 263 279 259 254C254 222 218 192 170 192Z"
+          fill="url(#plush)" stroke="#527a33" stroke-width="2.6"/>
+    <path d="M96 232C104 214 124 202 142 198" fill="none" stroke="#d9efb2" stroke-opacity=".55"
+          stroke-width="3" stroke-linecap="round"/>
+    <path d="M124 206C103 220 92 242 90 264M216 206C237 220 248 242 250 264" fill="none" stroke="#527a33" stroke-opacity=".3" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M88 258C110 272 132 276 152 276" fill="none" stroke="#527a33" stroke-opacity=".4"
+          stroke-width="1.5" stroke-dasharray="2 4" stroke-linecap="round"/>
+
+    <!-- Belly: lower half of the cream front panel -->
     <g id="belly">
-      <path d="M138 255C140 228 168 211 200 212C230 210 252 226 255 251C262 274 236 288 205 288C177 289 134 281 138 255Z"
-            fill="url(#cream)" stroke="#c8c999" stroke-width="2"/>
-      <path d="M150 257C153 234 176 221 199 221M175 278Q192 283 214 280"
-            fill="none" stroke="#bdb588" stroke-opacity=".6" stroke-width="1.4" stroke-dasharray="1.6 4.5" stroke-linecap="round"/>
+      <path d="M170 186C192 186 203 206 208 230C214 253 215 270 207 283C197 293 143 293 133 283C125 270 126 253 132 230C137 206 148 186 170 186Z"
+            fill="url(#cream)"/>
+      <path d="M143 234C136 254 136 270 141 282M197 234C204 254 204 270 199 282"
+            fill="none" stroke="#c9bfa0" stroke-opacity=".65" stroke-width="1.4" stroke-dasharray="1.6 4.5" stroke-linecap="round"/>
     </g>
 
+    <!-- Gold zipper pull peeking at the back of the neck base -->
     <g id="zipper">
-      <path d="M214 188L211 219" fill="none" stroke="#827348" stroke-width="4.5" stroke-linecap="round"/>
-      <path d="M214 188L211 219" fill="none" stroke="#e4b33c" stroke-width="5" stroke-dasharray="1.3 2.7"/>
-      <rect x="206.5" y="199" width="11" height="10" rx="3" fill="url(#gold)" stroke="#9a6e2b" stroke-width="1.4"/>
-      <path d="M212 207A5 5 0 0 1 216 211L217 220Q217 224 212 224L209 224Q204 223 205 219L208 211Q209 207 212 207Z
-               M211 214Q208 215 209 219Q210 221 213 219Q215 215 211 214Z"
-            fill="url(#gold)" fill-rule="evenodd" stroke="#9a6e2b" stroke-width="1.1"/>
-      <use id="zipper-glint" href="#star-shape" transform="translate(220 202) scale(.61)" fill="#fff8c8" opacity="0"/>
+      <g transform="rotate(-16 122 208)">
+        <rect x="117" y="196" width="10" height="9" rx="2.6" fill="url(#gold)" stroke="#9a6e2b" stroke-width="1.3"/>
+        <path d="M122 203A5 5 0 0 1 127 208L128 218Q128 222 123 222L120 222Q115 221 116 217L119 208Q120 203 122 203Z
+                 M121 210Q118 211 119 215Q120 217 123 215Q125 211 121 210Z"
+              fill="url(#gold)" fill-rule="evenodd" stroke="#9a6e2b" stroke-width="1.1"/>
+      </g>
+      <use id="zipper-glint" href="#star-shape" transform="translate(130 198) scale(.61)" fill="#fff8c8" opacity="0"/>
     </g>
 
     <g id="food" visibility="hidden" aria-hidden="true">
-      <path d="M214 156l25 -7 14 9 8 29 -35 10z" fill="#f7e6b8" stroke="#94794f" stroke-width="2"/>
-      <path d="M239 149l3 13 11 -4M227 169l17 -4m-15 11l17 -4" fill="none" stroke="#ba9d69" stroke-width="2"
+      <path d="M146 196l24 -8 24 8 5 34 -29 9 -29 -9z" fill="#f7e6b8" stroke="#94794f" stroke-width="2"/>
+      <path d="M170 188l1 14 24 -6M156 210l28 -6m-27 12l28 -6" fill="none" stroke="#ba9d69" stroke-width="2"
             stroke-linecap="round"/>
-      <path d="M204 191Q201 181 217 173Q233 170 234 179Q235 189 222 195Q210 201 204 191Z
-               M249 177Q256 169 266 176Q274 182 266 192Q257 201 250 196Q244 191 249 177Z"
-            fill="url(#skin)" stroke="#4e7848" stroke-width="2.6"/>
+      <path d="M138 226Q133 214 148 208Q162 205 162 215Q162 226 150 230Q141 233 138 226Z
+               M202 226Q207 214 192 208Q178 205 178 215Q178 226 190 230Q199 233 202 226Z"
+            fill="url(#skin)" stroke="#527a33" stroke-width="2.4"/>
     </g>
 
+    <!-- Side flippers lying along the body -->
     <g id="foot-l">
-      <path data-pet-hit="" d="M100 279C102 267 118 263 133 265C148 266 160 274 160 284C161 294 150 298 133 298C115 298 97 294 100 279Z"
-            fill="url(#skin)" stroke="#4e7848" stroke-width="2.7"/>
-      <path d="M113 283Q116 277 121 276M125 289L127 285M136 290L138 286"
-            fill="none" stroke="#5c8850" stroke-width="1.6" stroke-linecap="round"/>
+      <path data-pet-hit="" d="M98 220C78 232 66 256 69 282C86 281 101 266 107 245C110 232 108 222 98 220Z"
+            fill="url(#plush)" stroke="#527a33" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M94 232C84 244 78 258 77 272" fill="none" stroke="#527a33" stroke-opacity=".45"
+            stroke-width="1.6" stroke-linecap="round"/>
     </g>
     <g id="foot-r">
-      <path data-pet-hit="" d="M214 281C215 270 229 264 243 265C259 266 269 274 270 283C271 293 259 298 243 298C226 298 212 294 214 281Z"
-            fill="url(#skin)" stroke="#4e7848" stroke-width="2.7"/>
-      <path d="M226 282Q230 276 235 275M238 289L240 285M249 289L251 285"
-            fill="none" stroke="#5c8850" stroke-width="1.6" stroke-linecap="round"/>
+      <path data-pet-hit="" d="M242 220C262 232 274 256 271 282C254 281 239 266 233 245C230 232 232 222 242 220Z"
+            fill="url(#plush)" stroke="#527a33" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M246 232C256 244 262 258 263 272" fill="none" stroke="#527a33" stroke-opacity=".45"
+            stroke-width="1.6" stroke-linecap="round"/>
     </g>
   </g>
   </g>

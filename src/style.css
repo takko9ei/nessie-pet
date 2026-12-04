@@ -104,10 +104,12 @@ body {
 .dragging [data-pet-hit] { cursor: grabbing; }
 
 #nessie-root { transform-origin: 170px 298px; }
-#flight { transform-origin: 170px 174px; }
-#neck-head { transform-origin: 209px 221px; }
-#eye-l { transform-origin: 203px 98px; }
-#eye-r { transform-origin: 241px 94px; }
+#flight { transform-origin: 170px 165px; }
+#neck-head { transform-origin: 170px 218px; }
+#eye-l { transform-origin: 136px 54px; }
+#eye-r { transform-origin: 204px 54px; }
+#foot-l { transform-origin: 100px 226px; }
+#foot-r { transform-origin: 240px 226px; }
 
 #bubble {
   position: absolute;

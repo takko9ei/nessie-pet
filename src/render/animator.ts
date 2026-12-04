@@ -105,8 +105,8 @@ export class Animator {
     const stretch = pet.state === "idle" ? Math.max(0, 1 - (now - pet.stretchStarted) / 1_050) : 0;
     this.neck.style.transform = `rotate(${neckAngle}deg) translateY(${nod * 2}px) scaleY(${1 + Math.sin(stretch * Math.PI) * 0.2})`;
     this.feet.forEach((foot, i) => {
-      const lift = walking ? Math.max(0, Math.sin(steps + i * Math.PI)) * 8 : 0;
-      foot.style.transform = `translateY(${-lift}px)`;
+      const wiggle = walking ? Math.max(0, Math.sin(steps + i * Math.PI)) * 7 : 0;
+      foot.style.transform = `rotate(${(i === 0 ? -1 : 1) * wiggle}deg)`;
     });
 
     const blink = now - this.nextBlink;
@@ -142,7 +142,7 @@ export class Animator {
         const spread = dizzy ? 67 : 25 + burst * 55;
         const size = (this.starDuration > 900 && !dizzy ? 1.25 : 0.85) + Math.sin(angle) * 0.15;
         star.setAttribute("transform",
-          `translate(${x + Math.cos(angle) * spread} ${58 + sink + Math.sin(angle) * 15}) rotate(${angle * 35}) scale(${size})`);
+          `translate(${x + Math.cos(angle) * spread} ${42 + sink + Math.sin(angle) * 13}) rotate(${angle * 35}) scale(${size})`);
       });
     }
     this.dreams.setAttribute("opacity", sleeping ? "1" : "0");
@@ -150,7 +150,7 @@ export class Animator {
       Array.from(this.dreams.children).forEach((letter, i) => {
         const phase = (now / 2_500 + i / 3) % 1;
         letter.setAttribute("x", String(x + facing * (33 + phase * 34)));
-        letter.setAttribute("y", String(89 - phase * 57));
+        letter.setAttribute("y", String(66 - phase * 54));
         letter.setAttribute("opacity", String(Math.sin(phase * Math.PI)));
       });
     }
@@ -160,7 +160,7 @@ export class Animator {
         const phase = (chew * 4 + i / 6) % 1;
         crumb.setAttribute("opacity", String(Math.sin(phase * Math.PI)));
         crumb.setAttribute("transform",
-          `translate(${170 + facing * (75 + phase * (14 + i * 4))} ${139 - phase * 18 + phase ** 2 * 68})`);
+          `translate(${170 + (i - 2.5) * 10 + facing * phase * (6 + i * 3)} ${216 + phase * 52})`);
       });
     }
     for (let i = this.particles.length - 1; i >= 0; i--) {
@@ -172,13 +172,13 @@ export class Animator {
       } else {
         path.setAttribute("opacity", String(1 - phase * phase));
         path.setAttribute("transform",
-          `translate(${origin + offset * phase} ${58 - phase * 47}) scale(${0.55 + phase * 0.56})`);
+          `translate(${origin + offset * phase} ${46 - phase * 40}) scale(${0.55 + phase * 0.56})`);
       }
     }
   }
 
   private headX(facing: number): number {
-    return 170 + facing * 57;
+    return 170 + facing * 10;
   }
 
   private blinkDelay(): number {
