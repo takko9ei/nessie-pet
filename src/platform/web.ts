@@ -1,22 +1,23 @@
-import { WINDOW_SIZE } from "../pet/geometry";
+import { fitWindowScale } from "../pet/geometry";
 import { fileFood } from "../systems/feeding";
 import type { Platform } from "./types";
 
 export function webPlatform(stage: HTMLElement, petWindow: HTMLElement, reopen: HTMLElement): Platform {
+  function getWorkArea() {
+    const { width, height } = stage.getBoundingClientRect();
+    return { left: 0, top: 0, right: width, bottom: height };
+  }
+
   return {
     isTauri: false,
     canMove: true,
-    getWorkArea() {
-      const { width, height } = stage.getBoundingClientRect();
-      return { left: 0, top: 0, right: width, bottom: height };
-    },
+    getWorkArea,
     setPosition(next) {
       petWindow.style.setProperty("--x", `${next.x}px`);
       petWindow.style.setProperty("--y", `${next.y}px`);
     },
     async setScale(scale) {
-      const { width, height } = stage.getBoundingClientRect();
-      const actual = Math.min(scale, width / WINDOW_SIZE.width, height / WINDOW_SIZE.height);
+      const actual = fitWindowScale(getWorkArea(), scale);
       petWindow.style.setProperty("--scale", String(actual));
       return actual;
     },

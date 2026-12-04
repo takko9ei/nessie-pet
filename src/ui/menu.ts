@@ -70,7 +70,7 @@ export class Menu {
     return !this.element.hidden || !this.about.hidden || this.collection.visible;
   }
 
-  open(x: number, y: number, settings: Settings, { sleeping, eating, focusing, seated }: MenuState): void {
+  open(x: number, y: number, settings: Settings, { sleeping, eating, focusing, seated }: MenuState, scale?: number): void {
     this.close();
     this.element.hidden = false;
     this.syncToggle("roam", settings.roaming);
@@ -82,13 +82,21 @@ export class Menu {
     this.button("dive").disabled = !seated;
     this.button("pet").disabled = sleeping || eating;
     this.button("snack").disabled = sleeping;
-    for (const button of this.buttons) {
-      if (button.dataset.scale) button.setAttribute("aria-checked", String(Number(button.dataset.scale) === settings.scale));
-    }
+    this.syncScale(settings.scale, scale);
     const content = this.element.parentElement!;
     this.element.style.left = `${clamp(x, 6, content.clientWidth - this.element.offsetWidth - 6)}px`;
     this.element.style.top = `${clamp(y, 6, content.clientHeight - this.element.offsetHeight - 6)}px`;
     this.buttons.find((button) => !button.disabled)?.focus({ preventScroll: true });
+  }
+
+  syncScale(preference: Scale, actual?: number): void {
+    for (const button of this.buttons) {
+      if (button.dataset.scale) button.setAttribute("aria-checked", String(Number(button.dataset.scale) === preference));
+    }
+    const label = this.element.querySelector<HTMLElement>("#applied-scale")!;
+    const text = actual === undefined || actual === preference ? "" : `实际大小 ${actual.toFixed(2)} 倍`;
+    label.hidden = !text;
+    label.textContent = text;
   }
 
   syncFocus(focusing: boolean, sleeping: boolean): void {

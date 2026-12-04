@@ -1,6 +1,7 @@
 import closed from "../assets/nessie-closed.png";
 import open from "../assets/nessie-open.png";
 import working from "../assets/working.webp";
+import workingMask from "../assets/working-mask.png";
 import { BASE_HEIGHT, BASE_WIDTH } from "../pet/geometry";
 
 const star = '<use href="#star-shape"/>';
@@ -39,6 +40,6 @@ export const nessieSprite = `
         </g>
       </svg>
     </div>
-    <img id="working" src="${working}" alt="" hidden draggable="false">
+    <img id="working" src="${working}" data-hit-mask="${workingMask}" alt="" hidden draggable="false">
   </div>
 </div>`;

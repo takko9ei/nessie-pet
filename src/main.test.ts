@@ -5,12 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import page from "../index.html?raw";
 import { createPlatform } from "./platform";
 import type { Platform } from "./platform/types";
+import { createHitTest } from "./render/hit-test";
 import { FOCUS_DURATION } from "./systems/focus";
 import { setSqueakEnabled } from "./systems/squeak";
 import { loadSettings, type Settings } from "./systems/storage";
 
 vi.mock("./platform", () => ({ createPlatform: vi.fn(), isTauri: true }));
-vi.mock("./render/hit-test", () => ({ createHitTest: async () => () => "head" }));
+vi.mock("./render/hit-test", () => ({ createHitTest: vi.fn() }));
 vi.mock("./systems/squeak", () => ({ playSqueak: vi.fn(), setSqueakEnabled: vi.fn() }));
 vi.mock("./ui/keyhook-debug", () => ({ observeKeyListener: vi.fn(), refreshKeyhookDebug: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
@@ -35,6 +36,7 @@ async function setup(settings: Partial<Settings> = {}, overrides: Partial<Deskto
   const cancelFrame = vi.fn((id: number) => { pending.delete(id); });
   vi.stubGlobal("cancelAnimationFrame", cancelFrame);
   vi.mocked(listen).mockResolvedValue(() => {});
+  vi.mocked(createHitTest).mockResolvedValue(() => "head");
   vi.mocked(createPlatform).mockResolvedValue({
     isTauri: true,
     canMove: true,
@@ -144,6 +146,105 @@ describe("桌宠入口", () => {
     expect(write).toHaveBeenCalledTimes(2);
   });
 
+  it("初始缩放失败时以默认窗口大小启动并保留缩放偏好", async () => {
+    const setScale = vi.fn<DesktopPlatform["setScale"]>().mockRejectedValueOnce(new Error("native size unavailable"));
+    const setPosition = vi.fn();
+    const { openMenu, runFrame } = await setup({ scale: 1.8 }, { setScale, setPosition });
+    runFrame(16);
+    openMenu();
+    expect(setScale).toHaveBeenCalledWith(1.8);
+    expect(setPosition).toHaveBeenLastCalledWith({ x: (1_000 - 344) * 0.6, y: 800 - 398 });
+    expect(document.querySelector<HTMLElement>("#startup-error")!.hidden).toBe(true);
+    expect(document.querySelector('[data-scale="1.8"]')!.getAttribute("aria-checked")).toBe("true");
+    expect(loadSettings().scale).toBe(1.8);
+  });
+
+  it("桌面在后续帧继续提交同一个静止目标，供平台补试未应用的移动", async () => {
+    const setPosition = vi.fn();
+    const { runFrame } = await setup({}, { setPosition });
+    runFrame(16);
+    runFrame(32);
+    expect(setPosition).toHaveBeenCalledTimes(2);
+    expect(setPosition.mock.calls[1]).toEqual(setPosition.mock.calls[0]);
+  });
+
+  it("缩放受工作区限制时保留存档偏好，几何更新后按同一偏好重新调整", async () => {
+    const setScale = vi.fn<DesktopPlatform["setScale"]>().mockResolvedValueOnce(1.1).mockResolvedValueOnce(1.8);
+    const setPosition = vi.fn();
+    const { openMenu, runFrame } = await setup({ scale: 1.8 }, { setScale, setPosition });
+    runFrame(16);
+    expect(setPosition.mock.calls[0][0].y).toBe(800 - 398 * 1.1);
+    openMenu();
+    const actual = document.querySelector<HTMLElement>("#applied-scale")!;
+    expect(actual.hidden).toBe(false);
+    expect(actual.textContent).toBe("实际大小 1.10 倍");
+    vi.mocked(createPlatform).mock.calls[0][5]();
+    await Promise.resolve();
+    await Promise.resolve();
+    runFrame(32);
+    expect(setScale.mock.calls).toEqual([[1.8], [1.8]]);
+    expect(setPosition.mock.calls[1][0].y).toBe(800 - 398 * 1.8);
+    expect(actual.hidden).toBe(true);
+    expect(loadSettings().scale).toBe(1.8);
+  });
+
+  it("按键 IPC 按退避重订阅，过期回调与本地事件不会重复计数", async () => {
+    vi.mocked(listen).mockRejectedValueOnce(new Error("listen failed")).mockRejectedValueOnce(new Error("listen failed again"));
+    const { runFrame } = await setup();
+    await vi.advanceTimersByTimeAsync(249);
+    expect(listen).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(listen).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(listen).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(listen).toHaveBeenCalledTimes(3);
+    const event = { event: "nessie:key", id: 1, payload: undefined };
+    for (const [, callback] of vi.mocked(listen).mock.calls) callback(event);
+    vi.mocked(listen).mock.calls[2][1](event);
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
+    runFrame(2_000);
+    expect(loadSettings().keys).toBe(2);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(listen).toHaveBeenCalledTimes(3);
+    expect(console.warn).toHaveBeenCalledTimes(2);
+  });
+
+  it("右键、拖拽和点击穿透共享打字图层命中结果", async () => {
+    const hit = vi.fn((): "body" | null => null);
+    vi.mocked(createHitTest).mockResolvedValueOnce(hit);
+    const { runFrame } = await setup();
+    const sprite = document.querySelector<HTMLElement>("#sprite")!;
+    const work = sprite.querySelector<HTMLImageElement>("#working")!;
+    const contextMenu = document.querySelector<HTMLElement>("#context-menu")!;
+    const [, keyListener] = vi.mocked(listen).mock.calls[0];
+    vi.spyOn(document, "elementFromPoint").mockReturnValue(sprite);
+    const capture = vi.spyOn(sprite, "setPointerCapture").mockImplementation(() => {});
+    const captures = vi.mocked(createPlatform).mock.calls[0][3];
+    const rightClick = () => sprite.dispatchEvent(new MouseEvent("contextmenu", { clientX: 20, clientY: 30 }));
+    const startDrag = () => sprite.dispatchEvent(new PointerEvent("pointerdown", { clientX: 20, clientY: 30, pointerId: 2 }));
+    expect(work.hidden).toBe(true);
+    keyListener({ event: "nessie:key", id: 1, payload: undefined });
+    runFrame(16);
+    expect(work.hidden).toBe(false);
+    expect(captures(20, 30)).toBe(false);
+    rightClick();
+    expect(contextMenu.hidden).toBe(true);
+    startDrag();
+    expect(capture).not.toHaveBeenCalled();
+    expect(hit.mock.calls).toEqual([[20, 30], [20, 30], [20, 30]]);
+
+    hit.mockReturnValue("body");
+    expect(captures(20, 30)).toBe(true);
+    rightClick();
+    expect(contextMenu.hidden).toBe(false);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    startDrag();
+    expect(capture).toHaveBeenCalledWith(2);
+    runFrame(1_001);
+    expect(work.hidden).toBe(true);
+  });
+
   it("专注中延后夜间入睡，结束时即使入睡也展示奖励", async () => {
     const { button, openMenu, pressPet, runFrame } = await setup();
     openMenu();
@@ -162,6 +263,34 @@ describe("桌宠入口", () => {
     runFrame(FOCUS_DURATION + 16);
     expect(Object.keys(loadSettings().collection)).toHaveLength(1);
   });
+
+  it.each([[0, "nessy", 2], [0.2, "long-john-nessy", 1]] as const)(
+    "收藏柜打开时结算专注奖励 %s，保留聚焦的卡片和详情",
+    async (random, rewarded, originalCount) => {
+      const { button, openMenu, runFrame } = await setup({
+        collection: { nessy: { count: 1, firstFound: startTime.toISOString() } },
+      });
+      openMenu();
+      button("focus").click();
+      openMenu();
+      button("collection").click();
+      const grid = document.querySelector("#collection-grid")!;
+      const original = grid.querySelector("button")!;
+      const details = document.querySelector("#collection-details")!;
+      original.focus();
+      original.click();
+      const text = details.textContent;
+      expect(text).toContain("首次获得");
+      vi.spyOn(Math, "random").mockReturnValue(random);
+      runFrame(FOCUS_DURATION);
+      expect(loadSettings().collection[rewarded]?.count).toBe(rewarded === "nessy" ? 2 : 1);
+      expect(grid.querySelector("button")).toBe(original);
+      expect(original.textContent).toContain(`×${originalCount}`);
+      expect(grid.querySelectorAll("button")).toHaveLength(rewarded === "nessy" ? 1 : 2);
+      expect(document.activeElement).toBe(original);
+      expect(details.textContent).toBe(text);
+    },
+  );
 
   it("投喂达到好感度上限后，仍能从存档读取该数值", async () => {
     const { button, openMenu } = await setup({ affection: Number.MAX_SAFE_INTEGER });

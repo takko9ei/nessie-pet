@@ -127,13 +127,12 @@ body {
   bottom: 0;
   width: 100%;
   aspect-ratio: 1;
-  pointer-events: none;
+  pointer-events: auto;
 }
 
 /* 打字时即使隐藏 #squash，精灵仍可接收命中检测。 */
 #stage.typing #sprite { pointer-events: auto; }
 #stage.typing #squash { visibility: hidden; }
-#stage.typing #working { display: block !important; }
 
 #fx { overflow: visible; }
 #fx > g { transform-box: view-box; }
@@ -264,6 +263,8 @@ button {
   padding-left: 7px;
   font-size: 13px;
 }
+
+#applied-scale { grid-column: 1 / -1; }
 
 #context-menu .menu-sizes button { justify-content: center; padding-inline: 0; }
 #context-menu .menu-sizes [aria-checked="true"] { font-weight: 700; }

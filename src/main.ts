@@ -5,6 +5,7 @@ import { BASE_HEIGHT, BASE_WIDTH, movementBounds, WINDOW_SIZE, type Point } from
 import { Gesture } from "./pet/gesture";
 import { Pet } from "./pet/machine";
 import { createPlatform, isTauri } from "./platform";
+import { ipcRetryDelay } from "./platform/ipc-retry";
 import { Animator } from "./render/animator";
 import { createHitTest } from "./render/hit-test";
 import { nessieSprite } from "./render/sprite";
@@ -48,6 +49,7 @@ async function start(): Promise<void> {
   workingImage.src = working;
   void workingImage.decode().catch((error) => console.warn("Nessie 打字动画预热解码失败", error));
   sprite.innerHTML = nessieSprite;
+  const workingLayer = sprite.querySelector<HTMLImageElement>("#working")!;
   const hitTest = await createHitTest(sprite);
   let settingsDirty = false;
   const settings = loadSettings(() => { settingsDirty = true; });
@@ -67,17 +69,22 @@ async function start(): Promise<void> {
   let sizing = false;
   let resizePending = false;
   let changingTopmost = false;
-  let lastPosition: Point | undefined;
+  let lastWebPosition: Point | undefined;
   let pendingPosition: Point | undefined;
   let lastPositionCheck = 0;
   let retrySaveAt = -Infinity;
   let savedKeys = settings.keys;
   let lastKeysSaved = performance.now();
-  let geometryChanged = () => {};
+  let geometryChanged = () => { resizePending = true; };
 
   const platform = await createPlatform(stage, petWindow, reopen, capturesPointer, overPet, () => geometryChanged());
-  let scale = await platform.setScale(settings.scale);
-  let appliedScale = settings.scale;
+  let scale = 1;
+  let appliedPreference = settings.scale;
+  try {
+    scale = await platform.setScale(settings.scale);
+  } catch (error) {
+    console.warn("Nessie 无法设置启动缩放，沿用默认窗口尺寸", error);
+  }
   const initialBounds = boundsFor(scale);
   const initialPosition = settings.position ?? {
     x: initialBounds.left + (initialBounds.right - initialBounds.left) * 0.6,
@@ -106,6 +113,7 @@ async function start(): Promise<void> {
   }
   if (launch.greet) animator.sparkle(previousTime);
   void applyTopmost(settings.topmost, true);
+  if (resizePending) geometryChanged();
   queueFrame();
 
   platform.onFileDrop((files) => {
@@ -120,12 +128,7 @@ async function start(): Promise<void> {
   window.addEventListener("pagehide", () => remember(true));
   if (platform.isTauri) {
     document.addEventListener("contextmenu", (event) => event.preventDefault());
-    // 桌面 WebView 启动时只注册一次，重建原生 tap 时继续使用这个订阅。
-    const keyListener = listen("nessie:key", () => onKey(performance.now()));
-    void keyListener.catch((error) => {
-      console.error("Nessie 无法订阅 nessie:key", error);
-    });
-    observeKeyListener(keyListener); // DEBUG-REMOVE
+    subscribeToKeys();
   } else {
     window.addEventListener("keydown", () => onKey(performance.now()));
   }
@@ -231,6 +234,18 @@ async function start(): Promise<void> {
     menu.refreshAbout(settings.affection, settings.keys);
   }
 
+  function subscribeToKeys(failures = 0): void {
+    let active = true;
+    // 原生事件不会重发。只重试失败的 IPC 订阅，并屏蔽旧回调，避免同一次按键重复计数。
+    const registration = listen("nessie:key", () => { if (active) onKey(performance.now()); });
+    void registration.catch((error) => {
+      active = false;
+      console.warn("Nessie 无法订阅 nessie:key", error);
+      setTimeout(() => subscribeToKeys(failures + 1), ipcRetryDelay(failures));
+    });
+    observeKeyListener(registration); // DEBUG-REMOVE
+  }
+
   function queueFrame(): void {
     if (!closed && frameId === undefined) frameId = requestAnimationFrame(frame);
   }
@@ -270,6 +285,7 @@ async function start(): Promise<void> {
 
     const typingVisible = typingRecent && pet.seated;
     stage.classList.toggle("typing", typingVisible);
+    workingLayer.toggleAttribute("hidden", !typingVisible);
     render(now, dt, period === "night", typingVisible);
     if (now - lastPositionCheck >= POSITION_CHECK_INTERVAL) remember();
     const keysDue = settings.keys !== savedKeys && now - lastKeysSaved >= KEY_SAVE_INTERVAL;
@@ -355,9 +371,12 @@ async function start(): Promise<void> {
     if (platform.isTauri && platform.canMove) {
       petWindow.style.clipPath = depth > 0 ? `inset(0 0 ${offset}px 0)` : "";
     }
-    if (position.x !== lastPosition?.x || position.y !== lastPosition.y) {
+    if (platform.isTauri) {
+      // 桌面平台在后续帧补试仍未应用的位置，网页位移则同步完成。
+      if (!sizing) platform.setPosition(position);
+    } else if (position.x !== lastWebPosition?.x || position.y !== lastWebPosition.y) {
       platform.setPosition(position);
-      lastPosition = position;
+      lastWebPosition = position;
     }
     petWindow.classList.toggle("submerged", depth === 1);
     animator.draw(pet, now, dt, settings.affection, nightTime, platform.canMove ? 0 : depth * BASE_HEIGHT, typingVisible);
@@ -418,17 +437,22 @@ async function start(): Promise<void> {
       while (resizePending && !closed) {
         resizePending = false;
         const requested = settings.scale;
-        scale = await platform.setScale(requested);
-        appliedScale = requested;
+        try {
+          scale = await platform.setScale(requested);
+          appliedPreference = requested;
+        } catch (error) {
+          if (settings.scale === requested && requested !== appliedPreference) {
+            settings.scale = appliedPreference;
+            persistSettings();
+          }
+          console.warn("Nessie could not resize", error);
+        }
         const anchor = platform.isTauri ? await platform.getPosition() : null;
         pet.resize(boundsFor(scale), anchor?.x);
-        lastPosition = undefined;
+        if (platform.isTauri) menu.syncScale(settings.scale, scale);
+        lastWebPosition = undefined;
         remember();
       }
-    } catch (error) {
-      settings.scale = appliedScale;
-      persistSettings();
-      console.warn("Nessie could not resize", error);
     } finally {
       sizing = false;
     }
@@ -439,7 +463,7 @@ async function start(): Promise<void> {
     pet.touch(performance.now());
     menu.open(x, y, settings, {
       sleeping: pet.state === "sleep", eating: pet.state === "eat", focusing: focus.active, seated: pet.seated,
-    });
+    }, platform.isTauri ? scale : undefined);
   }
 
   async function applyTopmost(requested: boolean, startup = false): Promise<void> {
