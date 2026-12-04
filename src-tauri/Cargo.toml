@@ -1,6 +1,6 @@
 [package]
 name = "nessie-pet"
-version = "0.7.3"
+version = "0.7.4"
 description = "Nessie desktop pet"
 edition = "2021"
 
