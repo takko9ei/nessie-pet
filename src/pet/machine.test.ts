@@ -30,6 +30,16 @@ describe("Pet", () => {
     expect(pet.state).toBe("idle");
   });
 
+  it("defers an idle dive while typing", () => {
+    const pet = makePet(0.99);
+    pet.update(7_500, 0.016, false, false, true);
+    expect(pet.state).toBe("idle");
+    pet.update(8_500, 0.016, false);
+    expect(pet.state).toBe("idle");
+    pet.update(11_000, 0.016, false);
+    expect(pet.state).toBe("dive");
+  });
+
   it("turns around at the work area edge and stops when roaming is switched off", () => {
     const pet = new Pet({ x: 1, y: 400 }, bounds, 0, () => 0);
     pet.update(3_500, 0.016, true);

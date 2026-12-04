@@ -116,6 +116,20 @@ body {
 #squash img { object-fit: contain; }
 #eyes-closed, #sprite.eyes-shut #eyes-open { visibility: hidden; }
 #sprite.eyes-shut #eyes-closed { visibility: inherit; }
+#working {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+
+/* Keep the sprite's alpha hit test reachable while #squash is hidden. */
+#stage.typing #sprite { pointer-events: auto; }
+#stage.typing #squash { visibility: hidden; }
+#stage.typing #working { display: block !important; }
+
 #fx { overflow: visible; }
 #fx > g { transform-box: view-box; }
 

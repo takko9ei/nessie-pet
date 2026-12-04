@@ -87,14 +87,16 @@ export class Menu {
     button.disabled = sleeping && !focusing;
   }
 
-  showAbout(affection: number): void {
-    this.refreshAbout(affection);
+  showAbout(affection: number, keys: number): void {
     this.about.hidden = false;
+    this.refreshAbout(affection, keys);
     this.about.querySelector("button")!.focus({ preventScroll: true });
   }
 
-  refreshAbout(affection: number): void {
+  refreshAbout(affection: number, keys: number): void {
+    if (this.about.hidden) return;
     this.about.querySelector("#affection")!.textContent = `${affectionLevel(affection).name} · ${affection}`;
+    this.about.querySelector("#key-count")!.textContent = String(keys);
   }
 
   private button(action: string): HTMLButtonElement {

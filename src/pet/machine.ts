@@ -31,6 +31,7 @@ export const SINK_FOR = 440;
 export const SURFACE_FOR = 480;
 const HARD_DROP = 100;
 const WALK_SPEED = 48;
+const IDLE_MINIMUM = 3_500;
 
 export class Pet {
   state: PetState = "idle";
@@ -68,7 +69,7 @@ export class Pet {
     if (this.position.y < bounds.ground) this.state = "falling";
   }
 
-  update(now: number, seconds: number, roaming: boolean, close = false): void {
+  update(now: number, seconds: number, roaming: boolean, close = false, typing = false): void {
     if (this.state === "falling") {
       this.fall(now, seconds);
       return;
@@ -81,7 +82,8 @@ export class Pet {
 
     switch (this.state) {
       case "idle":
-        if (now >= this.nextDecision) this.decide(now, roaming, close);
+        if (typing) this.nextDecision = Math.max(this.nextDecision, now + IDLE_MINIMUM);
+        else if (now >= this.nextDecision) this.decide(now, roaming, close);
         break;
       case "walk": {
         if (!roaming || now >= this.stateUntil) {
@@ -270,6 +272,6 @@ export class Pet {
   }
 
   private idleUntil(now: number): number {
-    return now + 3_500 + this.random() * 4_000;
+    return now + IDLE_MINIMUM + this.random() * 4_000;
   }
 }

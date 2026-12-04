@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import type { Item } from "./data/items";
 import { BASE_HEIGHT, BASE_WIDTH, movementBounds, type Point } from "./pet/geometry";
 import { Gesture } from "./pet/gesture";
@@ -13,6 +14,7 @@ import { FocusTimer } from "./systems/focus";
 import { dailyLaunch, dayPeriod, NightRoutine } from "./systems/routine";
 import { playSqueak, type SqueakKind } from "./systems/squeak";
 import { loadSettings, saveSettings } from "./systems/storage";
+import { TypingTracker } from "./systems/typing";
 import { LootPop } from "./ui/loot";
 import { Menu, type Action } from "./ui/menu";
 import "./style.css";
@@ -22,6 +24,8 @@ interface Treasure {
   duplicate: boolean;
   levelUp: boolean;
 }
+
+const KEY_SAVE_INTERVAL = 2_000;
 
 document.documentElement.dataset.mode = isTauri ? "tauri" : "web";
 
@@ -36,6 +40,7 @@ async function start(): Promise<void> {
   sprite.innerHTML = nessieSprite;
   const hitTest = await createHitTest(sprite);
   const settings = loadSettings();
+  const typing = new TypingTracker();
   const animator = new Animator(sprite);
   const focus = new FocusTimer();
   const night = new NightRoutine();
@@ -50,6 +55,8 @@ async function start(): Promise<void> {
   let resizePending = false;
   let lastPosition: Point | undefined;
   let lastSaved = 0;
+  let savedKeys = settings.keys;
+  let lastKeysSaved = performance.now();
   let geometryChanged = () => {};
 
   const platform = await createPlatform(stage, petWindow, reopen, capturesPointer, overPet, () => geometryChanged());
@@ -73,7 +80,7 @@ async function start(): Promise<void> {
   const launch = dailyLaunch(new Date(), settings.lastLaunch);
   if (launch.day !== settings.lastLaunch) {
     settings.lastLaunch = launch.day;
-    saveSettings(settings);
+    persistSettings();
   }
   if (launch.greet) animator.sparkle(previousTime);
   requestAnimationFrame(frame);
@@ -87,8 +94,15 @@ async function start(): Promise<void> {
   });
   reopen.addEventListener("click", () => location.reload());
   window.addEventListener("resize", () => { if (!platform.isTauri) void resize(); });
-  window.addEventListener("pagehide", remember);
-  if (platform.isTauri) document.addEventListener("contextmenu", (event) => event.preventDefault());
+  window.addEventListener("pagehide", () => remember(true));
+  if (platform.isTauri) {
+    document.addEventListener("contextmenu", (event) => event.preventDefault());
+    void listen("nessie:key", () => onKey(performance.now())).catch((error) => {
+      console.warn("Nessie could not subscribe to keypresses", error);
+    });
+  } else {
+    window.addEventListener("keydown", () => onKey(performance.now()));
+  }
 
   sprite.addEventListener("contextmenu", (event) => {
     if (!overPet(event.clientX, event.clientY)) return;
@@ -181,6 +195,14 @@ async function start(): Promise<void> {
     if (settings.sound) void playSqueak(kind);
   }
 
+  function onKey(now: number): void {
+    if (closed) return;
+    typing.hit(now);
+    if (settings.keys < Number.MAX_SAFE_INTEGER) settings.keys++;
+    if (pet.seated && !menu.visible) pet.touch(now);
+    menu.refreshAbout(settings.affection, settings.keys);
+  }
+
   function frame(now: number): void {
     if (closed) return;
     const dt = Math.min(Math.max(0, now - previousTime) / 1000, 0.048);
@@ -194,9 +216,11 @@ async function start(): Promise<void> {
       menu.syncFocus(false, pet.state === "sleep");
     }
 
+    const typingRecent = typing.active(now) && !menu.visible;
     if (!menu.visible && !sizing && (!gesture || gesture.dragging)) {
-      const roaming = settings.roaming && platform.canMove;
-      pet.update(now, dt, roaming, settings.affection >= CLOSE_AFFECTION);
+      const typingActive = typingRecent && pet.seated;
+      const roaming = settings.roaming && platform.canMove && !typingActive;
+      pet.update(now, dt, roaming, settings.affection >= CLOSE_AFFECTION, typingActive);
     }
     applyPetEffects(now, date);
     if (available && pet.seated) {
@@ -210,8 +234,10 @@ async function start(): Promise<void> {
       }
     }
 
+    stage.classList.toggle("typing", typingRecent && pet.seated);
     render(now, dt, period === "night");
     if (now - lastSaved >= 800) remember();
+    if (settings.keys !== savedKeys && now - lastKeysSaved >= KEY_SAVE_INTERVAL) persistSettings();
     requestAnimationFrame(frame);
   }
 
@@ -226,9 +252,9 @@ async function start(): Promise<void> {
   function gainAffection(points: number): boolean {
     const before = affectionLevel(settings.affection);
     settings.affection += points;
-    saveSettings(settings);
+    persistSettings();
     if (menu.collection.visible) menu.collection.refresh(settings);
-    menu.refreshAbout(settings.affection);
+    menu.refreshAbout(settings.affection, settings.keys);
     return affectionLevel(settings.affection) !== before;
   }
 
@@ -301,13 +327,24 @@ async function start(): Promise<void> {
     sprite.classList.toggle("dragging", pet.state === "dragged");
   }
 
-  function remember(): void {
+  function persistSettings(force = false): void {
+    const now = performance.now();
+    if (settings.keys !== savedKeys && (force || now - lastKeysSaved >= KEY_SAVE_INTERVAL)) {
+      savedKeys = settings.keys;
+      lastKeysSaved = now;
+    }
+    // Position and menu changes can save independently of the counter.
+    saveSettings({ ...settings, keys: savedKeys });
+  }
+
+  function remember(force = false): void {
     lastSaved = performance.now();
-    if (!platform.canMove || pet.state === "dragged" || pet.state === "falling"
-      || pet.state === "dive" || pet.state === "surface") return;
-    if (settings.position?.x === pet.position.x && settings.position.y === pet.position.y) return;
-    settings.position = { ...pet.position };
-    saveSettings(settings);
+    const canRememberPosition = platform.canMove && pet.state !== "dragged" && pet.state !== "falling"
+      && pet.state !== "dive" && pet.state !== "surface";
+    const moved = canRememberPosition
+      && (settings.position?.x !== pet.position.x || settings.position.y !== pet.position.y);
+    if (moved) settings.position = { ...pet.position };
+    if (moved || force) persistSettings(force);
   }
 
   function capturesPointer(x: number, y: number): boolean {
@@ -341,7 +378,7 @@ async function start(): Promise<void> {
       }
     } catch (error) {
       settings.scale = appliedScale;
-      saveSettings(settings);
+      persistSettings();
       console.warn("Nessie could not resize", error);
     } finally {
       sizing = false;
@@ -359,7 +396,7 @@ async function start(): Promise<void> {
     recordInteraction(now);
     if (typeof action === "object") {
       settings.scale = action.scale;
-      saveSettings(settings);
+      persistSettings();
       void resize();
       return;
     }
@@ -387,21 +424,21 @@ async function start(): Promise<void> {
         break;
       case "roam":
         settings.roaming = !settings.roaming;
-        saveSettings(settings);
+        persistSettings();
         break;
       case "sound":
         settings.sound = !settings.sound;
-        saveSettings(settings);
+        persistSettings();
         break;
       case "sleep":
         pet.sleep(now);
         night.reset();
         break;
       case "about":
-        menu.showAbout(settings.affection);
+        menu.showAbout(settings.affection, settings.keys);
         break;
       case "quit":
-        remember();
+        remember(true);
         closed = true;
         void platform.close().catch((error) => {
           console.warn("Nessie could not close", error);
