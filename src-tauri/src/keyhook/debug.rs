@@ -19,16 +19,19 @@ pub(super) fn set_tap_state(state: TapState) {
     TAP_STATE.store(state as u8, Ordering::Relaxed);
 }
 
-pub(super) fn record_key() {
+pub(super) fn record_key_time() {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
     LAST_KEY_AT_MS.store(now.as_millis() as u64, Ordering::Relaxed);
-    KEYS_SEEN.fetch_add(1, Ordering::Release);
+}
+
+pub(super) fn record_keys(count: u32) {
+    KEYS_SEEN.fetch_add(u64::from(count), Ordering::Release);
 }
 
 pub(super) fn log_key_samples(log_dir: Option<&Path>, next_sample: &mut u64) {
-    // 在转发线程补记跨过的采样点，回调无需写文件，通道满时也能计数。
+    // 在转发线程补记本批跨过的采样点，回调无需写文件。
     let keys_seen = KEYS_SEEN.load(Ordering::Acquire);
     while *next_sample <= keys_seen {
         write_log(log_dir, &format!("收到原生按键事件 #{}", *next_sample));

@@ -9,7 +9,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = ["macos-private-api"] }
-serde = { version = "1", features = ["derive"] } # DEBUG-REMOVE
+serde = { version = "1", features = ["derive"] }
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 rdev = "0.5"

@@ -130,7 +130,7 @@ async function start(): Promise<void> {
     document.addEventListener("contextmenu", (event) => event.preventDefault());
     subscribeToKeys();
   } else {
-    window.addEventListener("keydown", () => onKey(performance.now()));
+    window.addEventListener("keydown", () => onKey(performance.now(), 1));
   }
 
   sprite.addEventListener("contextmenu", (event) => {
@@ -227,17 +227,22 @@ async function start(): Promise<void> {
     void playSqueak(kind);
   }
 
-  function onKey(now: number): void {
-    if (closed || !typing.hit(now)) return;
-    if (settings.keys < Number.MAX_SAFE_INTEGER) settings.keys++;
-    if (pet.seated && !menu.visible) pet.touch(now);
+  function onKey(now: number, count: number): void {
+    if (closed) return;
+    settings.keys = Math.min(Number.MAX_SAFE_INTEGER, settings.keys + count);
+    if (typing.hit(now) && pet.seated && !menu.visible) pet.touch(now);
     menu.refreshAbout(settings.affection, settings.keys);
   }
 
   function subscribeToKeys(failures = 0): void {
     let active = true;
     // 原生事件不会重发。只重试失败的 IPC 订阅，并屏蔽旧回调，避免同一次按键重复计数。
-    const registration = listen("nessie:key", () => { if (active) onKey(performance.now()); });
+    const registration = listen<{ count: number } | null | undefined>("nessie:key", ({ payload }) => {
+      if (!active) return;
+      // 旧原生端每次发送一个空事件，对应一次按键。
+      const count = payload == null ? 1 : payload.count;
+      if (Number.isInteger(count) && count > 0 && count <= 0xffff_ffff) onKey(performance.now(), count);
+    });
     void registration.catch((error) => {
       active = false;
       console.warn("Nessie 无法订阅 nessie:key", error);

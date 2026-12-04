@@ -2,9 +2,10 @@ use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::panic::catch_unwind;
 use std::path::Path;
-use std::sync::mpsc;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{mpsc, Arc};
 use std::thread;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 #[cfg(target_os = "macos")]
 use macos::listen;
@@ -14,15 +15,35 @@ pub(crate) mod debug; // DEBUG-REMOVE
 
 const EMIT_INTERVAL: Duration = Duration::from_millis(30);
 
+#[derive(Clone)]
+struct KeySender {
+    pending: Arc<AtomicU32>,
+    wake: mpsc::SyncSender<()>,
+}
+
+impl KeySender {
+    fn record(&self) {
+        debug::record_key_time(); // DEBUG-REMOVE
+        // 通道只负责唤醒转发线程，按键全部累加到同一个计数器。
+        if self.pending.fetch_add(1, Ordering::Release) == 0 {
+            let _ = self.wake.try_send(());
+        }
+    }
+}
+
+#[derive(Clone, serde::Serialize)]
+struct KeyBatch {
+    count: u32,
+}
+
 #[cfg(target_os = "macos")]
 mod macos {
     use super::debug; // DEBUG-REMOVE
-    use super::{thread, write_log, Duration};
+    use super::{thread, write_log, Duration, KeySender};
     use std::cell::Cell;
     use std::ffi::c_void;
     use std::path::Path;
     use std::ptr;
-    use std::sync::mpsc::SyncSender;
 
     const SESSION_EVENT_TAP: u32 = 1;
     const HEAD_INSERT_EVENT_TAP: u32 = 0;
@@ -66,11 +87,11 @@ mod macos {
     }
 
     struct TapContext {
-        sender: SyncSender<()>,
+        sender: KeySender,
         port: Cell<*mut c_void>,
     }
 
-    pub(super) fn listen(sender: SyncSender<()>, log_dir: Option<&Path>) -> Result<(), String> {
+    pub(super) fn listen(sender: KeySender, log_dir: Option<&Path>) -> Result<(), String> {
         let log_transition = |message: &str| {
             let message = &debug::with_ax_trust(message); // DEBUG-REMOVE
             write_log(log_dir, message);
@@ -103,7 +124,7 @@ mod macos {
         }
     }
 
-    fn run_tap(sender: SyncSender<()>, on_started: impl FnOnce()) -> Result<(), &'static str> {
+    fn run_tap(sender: KeySender, on_started: impl FnOnce()) -> Result<(), &'static str> {
         // 系统借用 refcon，每次尝试都在端口失效后释放它。
         let context = Box::into_raw(Box::new(TapContext {
             sender,
@@ -162,10 +183,7 @@ mod macos {
         unsafe {
             let context = &*refcon.cast::<TapContext>();
             match event_type {
-                KEY_DOWN => {
-                    debug::record_key(); // DEBUG-REMOVE
-                    let _ = context.sender.try_send(());
-                }
+                KEY_DOWN => context.sender.record(),
                 TAP_DISABLED_BY_TIMEOUT | TAP_DISABLED_BY_USER_INPUT => {
                     let port = context.port.get();
                     CGEventTapEnable(port, true);
@@ -182,9 +200,7 @@ mod macos {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn listen(send_key: mpsc::SyncSender<()>, _log_dir: Option<&Path>) -> Result<(), String> {
-    use std::sync::Arc;
-
+fn listen(send_key: KeySender, _log_dir: Option<&Path>) -> Result<(), String> {
     // rdev 可能在监听结束后仍保留回调，发送端随监听线程退出而释放。
     let send_key = Arc::new(send_key);
     let signal = Arc::downgrade(&send_key);
@@ -192,9 +208,7 @@ fn listen(send_key: mpsc::SyncSender<()>, _log_dir: Option<&Path>) -> Result<(),
     let result = rdev::listen(move |event| {
         if matches!(event.event_type, rdev::EventType::KeyPress(_)) {
             if let Some(sender) = signal.upgrade() {
-                // 只尝试发送单位信号，满时丢弃，回调无需等待。
-                debug::record_key(); // DEBUG-REMOVE
-                let _ = sender.try_send(());
+                sender.record();
             }
         }
     });
@@ -216,21 +230,26 @@ pub fn start(app: &AppHandle) {
         return;
     }
 
-    let (send_key, receive_key) = mpsc::sync_channel(1);
+    let (wake, receive_key) = mpsc::sync_channel(1);
+    let pending = Arc::new(AtomicU32::new(0));
+    let send_key = KeySender {
+        pending: Arc::clone(&pending),
+        wake,
+    };
     let pump_app = app.clone();
     let pump_log = log_dir.clone();
     if let Err(error) = thread::Builder::new()
         .name("nessie-key-pump".into())
         .spawn(move || {
-            let mut last_emit: Option<Instant> = None;
             let mut emit_failed = false;
             let mut next_key_sample = 1; // DEBUG-REMOVE
             while receive_key.recv().is_ok() {
+                thread::sleep(EMIT_INTERVAL);
+                // 取出本批增量，之后到达的第一个按键会唤醒下一批。
+                let count = pending.swap(0, Ordering::Acquire);
+                debug::record_keys(count); // DEBUG-REMOVE
                 debug::log_key_samples(pump_log.as_deref(), &mut next_key_sample); // DEBUG-REMOVE
-                if last_emit.is_some_and(|last| last.elapsed() < EMIT_INTERVAL) {
-                    continue;
-                }
-                match pump_app.emit("nessie:key", ()) {
+                match pump_app.emit("nessie:key", KeyBatch { count }) {
                     Ok(()) => emit_failed = false,
                     Err(error) if !emit_failed => {
                         write_log(pump_log.as_deref(), &format!("发送按键事件失败：{error}"));
@@ -238,7 +257,6 @@ pub fn start(app: &AppHandle) {
                     }
                     Err(_) => {}
                 }
-                last_emit = Some(Instant::now());
             }
         })
     {

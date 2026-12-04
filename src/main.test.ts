@@ -199,15 +199,55 @@ describe("桌宠入口", () => {
     expect(listen).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(1);
     expect(listen).toHaveBeenCalledTimes(3);
-    const event = { event: "nessie:key", id: 1, payload: undefined };
+    const event = { event: "nessie:key", id: 1, payload: { count: 5 } };
     for (const [, callback] of vi.mocked(listen).mock.calls) callback(event);
     vi.mocked(listen).mock.calls[2][1](event);
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
     runFrame(2_000);
-    expect(loadSettings().keys).toBe(2);
+    expect(loadSettings().keys).toBe(10);
     await vi.advanceTimersByTimeAsync(15_000);
     expect(listen).toHaveBeenCalledTimes(3);
     expect(console.warn).toHaveBeenCalledTimes(2);
+  });
+
+  it("累计每批按键增量，兼容旧空载荷并按批刷新打字时间", async () => {
+    const { runFrame } = await setup({ keys: 10 });
+    const { TypingTracker } = await import("./systems/typing");
+    const hit = vi.spyOn(TypingTracker.prototype, "hit");
+    const work = document.querySelector<HTMLImageElement>("#working")!;
+    const [, keyListener] = vi.mocked(listen).mock.calls[0];
+    const event = { event: "nessie:key", id: 1 };
+
+    runFrame(100);
+    keyListener({ ...event, payload: { count: 5 } });
+    runFrame(1_099);
+    expect(work.hidden).toBe(false);
+    keyListener({ ...event, payload: null });
+    runFrame(2_098);
+    expect(work.hidden).toBe(false);
+    runFrame(2_099);
+    expect(work.hidden).toBe(true);
+    expect(hit.mock.calls).toEqual([[100], [1_099]]);
+    expect(loadSettings().keys).toBe(16);
+  });
+
+  it("过滤无效批次，关闭打字陪伴时仍累计到安全整数上限", async () => {
+    const keys = Number.MAX_SAFE_INTEGER - 3;
+    const { runFrame } = await setup({ keys, typing: false });
+    const work = document.querySelector<HTMLImageElement>("#working")!;
+    const [, keyListener] = vi.mocked(listen).mock.calls[0];
+    const event = { event: "nessie:key", id: 1 };
+
+    for (const payload of [{}, { count: 0 }, { count: -1 }, { count: 1.5 }, { count: "2" }, { count: 2 ** 32 }]) {
+      keyListener({ ...event, payload });
+    }
+    runFrame(2_000);
+    expect(loadSettings().keys).toBe(keys);
+    keyListener({ ...event, payload: { count: 0xffff_ffff } });
+    runFrame(2_016);
+    expect(work.hidden).toBe(true);
+    runFrame(4_000);
+    expect(loadSettings().keys).toBe(Number.MAX_SAFE_INTEGER);
   });
 
   it("右键、拖拽和点击穿透共享打字图层命中结果", async () => {
