@@ -1,0 +1,41 @@
+import type { Point } from "../pet/geometry";
+
+export const SCALES = [0.7, 1, 1.4, 1.8] as const;
+export type Scale = (typeof SCALES)[number];
+
+export interface Settings {
+  scale: Scale;
+  roaming: boolean;
+  affection: number;
+  position: Point | null;
+}
+
+const KEY = "nessie-pet:v1:settings";
+
+export function loadSettings(): Settings {
+  const defaults: Settings = { scale: 1, roaming: true, affection: 0, position: null };
+  try {
+    const saved: Partial<Settings> | null = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    if (saved) {
+      if (SCALES.includes(saved.scale as Scale)) defaults.scale = saved.scale as Scale;
+      if (typeof saved.roaming === "boolean") defaults.roaming = saved.roaming;
+      if (typeof saved.affection === "number" && Number.isSafeInteger(saved.affection) && saved.affection >= 0) {
+        defaults.affection = saved.affection;
+      }
+      if (saved.position && Number.isFinite(saved.position.x) && Number.isFinite(saved.position.y)) {
+        defaults.position = saved.position;
+      }
+    }
+  } catch {
+    // A blocked store or malformed value should not stop the pet.
+  }
+  return defaults;
+}
+
+export function saveSettings(settings: Settings): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(settings));
+  } catch {
+    // Settings still work for the rest of this session.
+  }
+}

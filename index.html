@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#152d30">
+    <title>Nessie 桌宠</title>
+  </head>
+  <body>
+    <header class="intro">
+      <h1>Nessie</h1>
+      <p>按住头部轻晃 · 拖动身体松手 · 右键打开菜单</p>
+    </header>
+    <main id="stage" aria-label="Nessie 演示舞台">
+      <div id="pet-window">
+        <div id="pet-content">
+          <div id="sprite"></div>
+          <div id="bubble" role="status" aria-live="polite"></div>
+          <div id="context-menu" role="menu" aria-label="Nessie 菜单" data-pet-ui hidden>
+            <button type="button" role="menuitem" data-action="pet">摸摸头</button>
+            <button type="button" role="menuitemcheckbox" data-action="roam" aria-checked="true">
+              散步 <span id="roaming-status" aria-hidden="true"></span>
+            </button>
+            <div class="menu-sizes" role="group" aria-label="大小">
+              <span aria-hidden="true">大小</span>
+              <button type="button" role="menuitemradio" data-scale="0.7" aria-label="大小 0.7 倍">0.7</button>
+              <button type="button" role="menuitemradio" data-scale="1" aria-label="大小 1.0 倍">1.0</button>
+              <button type="button" role="menuitemradio" data-scale="1.4" aria-label="大小 1.4 倍">1.4</button>
+              <button type="button" role="menuitemradio" data-scale="1.8" aria-label="大小 1.8 倍">1.8</button>
+            </div>
+            <button type="button" role="menuitem" data-action="sleep">睡觉</button>
+            <button type="button" role="menuitem" data-action="about">关于</button>
+            <button type="button" role="menuitem" data-action="quit">退出</button>
+          </div>
+          <section id="about" role="dialog" aria-labelledby="about-title" data-pet-ui hidden>
+            <h2 id="about-title">Nessie <small>v0.1.0</small></h2>
+            <p>一只住在桌面上的绿色小水怪。</p>
+            <p>好感度 <strong id="affection">0</strong></p>
+            <button type="button" id="close-about">关闭</button>
+          </section>
+        </div>
+      </div>
+      <button type="button" id="reopen" hidden>再叫 Nessie</button>
+      <p id="startup-error" role="alert" hidden>Nessie 没能启动，请重新打开。</p>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,7 +1,83 @@
-# Nessie 桌宠 🦕
+# Nessie 桌宠
 
-一只住在你桌面上的绿色小水怪。她会闲逛、潜水打捞湖底小物、吃你拖给她的文件（只看不动）、陪你专注 25 分钟，并在你熬夜时先睡为敬。
+Nessie 是一只住在桌面上的绿色毛绒小水怪。她会沿工作区底边闲逛，停下来张望，偶尔冒出一句话。桌宠支持 Windows、macOS 和 Ubuntu，使用 Tauri 2、TypeScript、Vite 与分层 SVG。
 
-**跨平台**：Windows / macOS / Linux（Ubuntu 基准），Tauri 2 + TypeScript 构建。
+## v0.1 怎么玩
 
-设计与行为规格见 [docs/DESIGN.md](docs/DESIGN.md)。开发中。
+- 按住 Nessie 的头轻轻来回晃。她会冒爱心，好感度每 300 毫秒最多加 1。
+- 拖动她的身体再松手。甩得快会带着速度飞出去，落地时会压扁回弹。落差大时，她会晕 1.2 秒。
+- 右键打开菜单，可摸摸头、开关散步、调大小（0.7×、1.0×、1.4×、1.8×）、让她睡觉或唤醒她，也能在「关于」里查看好感度。
+- 180 秒没有和她互动，她会打盹。点击她就能唤醒。气泡会在 3.5 秒后消失。
+- 大小、散步开关、好感度和上次稳定的位置保存在本地。
+
+## 在浏览器试玩
+
+需要 Node.js 24 和 npm。在仓库根目录运行以下命令。
+
+```sh
+npm ci
+npm run dev
+```
+
+打开 `http://localhost:1420/`。浏览器用渐变舞台模拟工作区，支持 v0.1 的全部互动。右键菜单中的「退出」会收起 Nessie，点击「再叫 Nessie」可重新打开。
+
+`npm run build` 生成 `dist/`。它使用相对资源路径，可用任意静态 HTTP 服务预览，也可部署到 GitHub Pages 的项目子路径。
+
+## 从源码构建桌宠
+
+除了 Node.js 24 和 npm，还需通过 [rustup](https://rustup.rs/) 安装稳定版 Rust 工具链。系统依赖见 [Tauri 2 前置要求](https://v2.tauri.app/start/prerequisites/)。
+
+### Windows
+
+安装 Visual Studio Build Tools，选择「使用 C++ 的桌面开发」工作负载。使用 MSVC Rust 工具链，并确保系统有 Microsoft Edge WebView2 Runtime。构建 MSI 如提示缺少 VBScript，请按 Windows 版本启用该系统组件。[Tauri Windows 安装包文档](https://v2.tauri.app/distribute/windows-installer/)
+
+### macOS
+
+安装 Xcode Command Line Tools。
+
+```sh
+xcode-select --install
+```
+
+默认打包当前架构。需要指定 Apple Silicon 或 Intel 时，用 `rustup target add aarch64-apple-darwin x86_64-apple-darwin` 安装目标，再给下方构建命令加上 `--target aarch64-apple-darwin` 或 `--target x86_64-apple-darwin`。
+
+### Ubuntu 22.04 及以上
+
+```sh
+sudo apt update
+sudo apt install build-essential curl wget file libssl-dev libxdo-dev \
+  libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+```
+
+需要在 Ubuntu 22.04 上通过 FUSE 运行 AppImage 时，可另外安装 `libfuse2`。Linux 发布包以 Ubuntu 22.04 为构建基准。[Tauri AppImage 文档](https://v2.tauri.app/distribute/appimage/)
+
+### 启动与打包
+
+```sh
+npm ci
+npm run tauri -- dev
+npm run tauri -- build
+```
+
+开发与打包分别运行。安装包位于 `src-tauri/target/` 下对应目标的 `release/bundle/`。
+
+## 平台差异
+
+- **Windows** 提供 NSIS 和 MSI 安装包。
+- **macOS** 提供 Apple Silicon 与 Intel 的 DMG，透明窗口启用了 Tauri 的 `macOSPrivateApi`。未签名的版本首次打开时，可在 Finder 中右键点「打开」。如果系统仍拦截，先尝试打开一次，再到「系统设置 → 隐私与安全性」选「仍要打开」。[Apple 打开未签名应用说明](https://support.apple.com/zh-cn/102445)
+- **Ubuntu** 提供 deb 和 AppImage。deb 声明运行依赖，使用 `sudo apt install ./文件名.deb` 可一并安装。运行 AppImage 的系统需要预装 `libwebkit2gtk-4.1-0` 等运行库。
+- **Linux X11 / Wayland**。X11 支持闲逛、拖动和投掷带来的窗口位移。原生 Wayland 会将这些动作降级为原地动画，摸头、睡觉、菜单和设置仍可用。点击穿透依赖系统提供全局鼠标坐标，缺少该能力时，透明小窗范围会接收鼠标事件。
+
+## 隐私
+
+桌面应用运行时无需联网，没有遥测或账号。应用只在 WebView 或浏览器的 `localStorage` 中保存桌宠设置，不读取、移动、删除或上传用户文件。
+
+## 测试与发布
+
+```sh
+npm ci && npm run build && npm test
+```
+
+推送和 PR 会在 Ubuntu 上运行类型检查、测试和 Web 构建。推送 `v*` 标签会触发 Windows、两种 macOS 架构及 Ubuntu 打包，并上传安装包到草稿 Release。
+
+角色与平台规格见 [设计文档](docs/DESIGN.md)，实现记录见 [DEVLOG](docs/DEVLOG.md)。潜水打捞、收藏柜、文件投喂、专注和作息感知属于 v0.2。项目使用 [MIT 许可证](LICENSE)。

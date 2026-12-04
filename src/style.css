@@ -1,0 +1,227 @@
+:root {
+  font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #242d22;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+[data-mode="web"] body {
+  background:
+    radial-gradient(ellipse at 80% 8%, #577d72 0%, transparent 49%),
+    radial-gradient(ellipse at 60% 115%, #3e6660 0%, transparent 55%),
+    linear-gradient(150deg, #173137, #254948 72%, #243e41);
+  color: #f7f1dc;
+}
+
+.intro {
+  position: absolute;
+  z-index: 1;
+  top: clamp(18px, 6vh, 64px);
+  left: clamp(18px, 6vw, 88px);
+  right: 18px;
+  pointer-events: none;
+}
+
+.intro h1 {
+  margin: 0 0 14px;
+  font: 400 clamp(48px, 9vw, 112px)/.86 Georgia, serif;
+  letter-spacing: -.07em;
+}
+
+.intro p {
+  margin: 0;
+  color: #dce7d5;
+  font-size: clamp(12px, 1.45vw, 15px);
+  line-height: 1.7;
+  letter-spacing: .05em;
+}
+
+[data-mode="tauri"] .intro { display: none; }
+
+#stage {
+  position: absolute;
+  inset: 0;
+}
+
+[data-mode="web"] #stage {
+  inset-block-end: clamp(12px, 5vh, 42px);
+  box-shadow: 0 1px #b0d4b76b, 0 12px 24px -12px #102824;
+}
+
+#pet-window {
+  --scale: 1;
+  --x: 0px;
+  --y: 0px;
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: calc(340px * var(--scale));
+  height: calc(300px * var(--scale));
+  transform: translate3d(var(--x), var(--y), 0);
+  pointer-events: none;
+}
+
+#pet-content {
+  width: 340px;
+  height: 300px;
+  position: relative;
+  transform: scale(var(--scale));
+  transform-origin: top left;
+}
+
+#sprite, #nessie {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  pointer-events: none;
+}
+
+#nessie:focus-visible {
+  outline: 2px dashed #a1c985;
+  outline-offset: -6px;
+}
+
+[data-pet-hit] {
+  pointer-events: visiblePainted;
+  cursor: grab;
+}
+
+[data-head] { cursor: pointer; }
+.dragging [data-pet-hit] { cursor: grabbing; }
+
+#nessie-root { transform-origin: 170px 298px; }
+#flight { transform-origin: 170px 174px; }
+#neck-head { transform-origin: 209px 221px; }
+#eye-l { transform-origin: 203px 98px; }
+#eye-r { transform-origin: 241px 94px; }
+
+#bubble {
+  position: absolute;
+  z-index: 1;
+  inset: 4px auto auto 50%;
+  transform: translateX(-50%);
+  min-width: 100px;
+  max-width: 306px;
+  width: max-content;
+  padding: 7px 12px;
+  background: #faf4e4;
+  border: 1px solid #b4b895;
+  border-radius: 12px;
+  color: #354236;
+  font-size: 13px;
+  text-align: center;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  visibility: hidden;
+}
+
+#bubble.visible { visibility: visible; }
+
+[data-pet-ui] {
+  z-index: 2;
+  position: absolute;
+  pointer-events: auto;
+  color: #283c2d;
+  background: #fbf6e8;
+  border: 1px solid #a7b28e;
+  border-radius: 13px;
+  box-shadow: 0 6px 20px #1a32293d;
+}
+
+#context-menu {
+  width: 218px;
+  padding: 5px;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+#context-menu button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  padding: 5px 9px;
+  min-height: 28px;
+  font-size: 14px;
+}
+
+#context-menu button:hover, #context-menu button:focus-visible {
+  outline: none;
+  background: #e3ead3;
+}
+
+#roaming-status { color: #486d42; }
+
+.menu-sizes {
+  display: grid;
+  grid-template-columns: 41px repeat(4, 1fr);
+  align-items: center;
+  margin: 3px 0;
+  padding: 4px 2px;
+  border-block: 1px solid #e2e3cc;
+}
+
+.menu-sizes span {
+  padding-left: 7px;
+  font-size: 13px;
+}
+
+#context-menu .menu-sizes button { justify-content: center; padding-inline: 0; }
+#context-menu .menu-sizes [aria-checked="true"] { background: #cfdfbe; font-weight: 700; }
+
+#about {
+  top: 54px;
+  left: 41px;
+  width: 258px;
+  padding: 16px 19px;
+}
+
+#about h2 {
+  margin: 0;
+  font: 400 30px Georgia, serif;
+}
+
+#about small { font: 12px system-ui, sans-serif; color: #527150; }
+#about p { margin: 10px 0; font-size: 14px; }
+
+#about button, #reopen {
+  border-radius: 7px;
+  border: 1px solid #a7b28e;
+  padding: 5px 13px;
+  background: #e8eed9;
+  color: #283c2d;
+}
+
+#reopen, #startup-error {
+  position: absolute;
+  inset: auto auto 18px 50%;
+  transform: translateX(-50%);
+}
+
+#startup-error {
+  padding: 9px 12px;
+  background: #faf4e4;
+  color: #354236;
+  border-radius: 8px;
+}
