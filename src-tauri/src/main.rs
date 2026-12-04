@@ -4,9 +4,21 @@ use tauri::{DragDropEvent, Emitter, WindowEvent};
 
 mod keyhook;
 
+/// 在系统默认浏览器打开项目主页。URL 写死在原生侧，前端无法注入任意地址。
+#[tauri::command]
+fn open_repo() {
+    let url = "https://github.com/takko9ei/nessie-pet";
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open").arg(url).spawn();
+    #[cfg(target_os = "windows")]
+    let _ = std::process::Command::new("cmd").args(["/C", "start", "", url]).spawn();
+    #[cfg(target_os = "linux")]
+    let _ = std::process::Command::new("xdg-open").arg(url).spawn();
+}
+
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![keyhook::debug::keyhook_status]) // DEBUG-REMOVE
+        .invoke_handler(tauri::generate_handler![keyhook::debug::keyhook_status, open_repo]) // DEBUG-REMOVE：keyhook_status 待删，open_repo 保留
         .setup(|app| {
             keyhook::start(app.handle());
             Ok(())

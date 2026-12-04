@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { LogicalSize, PhysicalPosition } from "@tauri-apps/api/dpi";
 import { currentMonitor, cursorPosition, getCurrentWindow, primaryMonitor } from "@tauri-apps/api/window";
 import { WINDOW_SIZE, type Point, type WorkArea } from "../pet/geometry";
@@ -136,6 +137,9 @@ export async function tauriPlatform(
           receive(files.map(([name, size, extension]) => ({ name, size, extension })));
         }
       }).catch(console.warn);
+    },
+    openRepo() {
+      void invoke("open_repo").catch(console.warn);
     },
     async close() {
       await native.close();

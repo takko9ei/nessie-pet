@@ -10,5 +10,6 @@ export interface Platform {
   setScale(scale: number): Promise<number>;
   setAlwaysOnTop(value: boolean): Promise<void>;
   onFileDrop(receive: (files: FileFood[]) => void): void;
+  openRepo(): void;
   close(): Promise<void>;
 }

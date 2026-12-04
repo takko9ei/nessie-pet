@@ -39,6 +39,9 @@ export function webPlatform(stage: HTMLElement, petWindow: HTMLElement, reopen: 
         if (files.length) receive(files);
       });
     },
+    openRepo() {
+      window.open("https://github.com/takko9ei/nessie-pet", "_blank", "noreferrer");
+    },
     async close() {
       petWindow.hidden = true;
       reopen.hidden = false;

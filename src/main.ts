@@ -86,6 +86,11 @@ async function start(): Promise<void> {
     onAction,
   );
   geometryChanged = () => { void resize(); };
+  document.querySelector("#about-version")!.textContent = `v${__APP_VERSION__}`;
+  document.querySelector("#repo-link")!.addEventListener("click", (event) => {
+    event.preventDefault();
+    platform.openRepo();
+  });
   let previousTime = performance.now();
   const launch = dailyLaunch(new Date(), settings.lastLaunch);
   if (launch.day !== settings.lastLaunch) {
